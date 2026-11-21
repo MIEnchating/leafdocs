@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { SurfaceDialog } from "@/components/surface-dialog";
-import { LoaderCircle, X } from "@/components/icons";
+import { FileText, LoaderCircle, X } from "@/components/icons";
 import { MAX_TRANSFER_BYTES, type DocumentArchive } from "@/lib/transfer";
 import { readImportFiles } from "./document-transfer";
 
@@ -39,7 +39,7 @@ export default function TransferDialog({ currentTitle, onClose, onImport, onExpo
     </div>
     {tab === "import" ? <section className="transfer-section">
       <p>选择 Markdown 文件或 LeafDocs JSON 文件。导入后创建新草稿，确认内容后再发布。</p>
-      <label className="transfer-file-label">选择文件<input aria-label="选择导入文件" type="file" accept=".md,.markdown,.json" multiple disabled={busy} onChange={event => {
+      <label className="transfer-file-label"><span className="transfer-file-icon"><FileText size={22} /></span><strong>选择 Markdown 或 JSON 文件</strong><small>可一次选择多个文件</small><span className="transfer-file-button">浏览文件</span><input aria-label="选择导入文件" type="file" accept=".md,.markdown,.json" multiple disabled={busy} onChange={event => {
         const files = Array.from(event.target.files ?? []); event.target.value = "";
         if (!files.length) return;
         setArchive(null);

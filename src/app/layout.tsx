@@ -5,6 +5,7 @@ import "@fontsource/geist-sans/600.css";
 import "@fontsource/geist-mono/400.css";
 import "@fontsource/instrument-serif/400.css";
 import "./globals.css";
+import "./themes.css";
 import "@/components/ui/ui.css";
 import "@/components/ui/motion.css";
 import { ThemeProvider } from "@/components/theme-provider";

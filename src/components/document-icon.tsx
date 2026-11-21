@@ -6,8 +6,20 @@ export const documentIcons = [
 ] as const;
 
 const glyphs = { file: FileText, book: BookOpen, rocket: Rocket, settings: Gear, key: Key, idea: Lightbulb, plug: Plug, compass: Compass };
-// Existing document data stays intact; legacy pictographs display as a document icon.
+const legacyIcons: Record<string, keyof typeof glyphs> = {
+  "👋": "book",
+  "📚": "book",
+  "📖": "book",
+  "🚀": "rocket",
+  "🔌": "plug",
+  "🔑": "key",
+  "🧭": "compass",
+  "⚙️": "settings",
+  "⚙": "settings",
+  "💡": "idea",
+};
 export function DocumentIcon({ icon, size = 17 }: { icon?: string; size?: number }) {
-  const Glyph = glyphs[icon as keyof typeof glyphs] || FileText;
-  return <Glyph size={size} weight="regular" />;
+  const name = legacyIcons[icon ?? ""] ?? (icon && icon in glyphs ? icon as keyof typeof glyphs : "file");
+  const Glyph = glyphs[name] || FileText;
+  return <Glyph className="document-icon-glyph" data-icon={name} size={size} weight="regular" />;
 }

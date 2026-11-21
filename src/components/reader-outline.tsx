@@ -19,7 +19,7 @@ export function ReaderOutline({ items }: { items: Heading[] }) {
     const update = () => {
       frame = 0;
       if (needsMeasure) {
-        offset = (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0) + 4;
+        offset = (parseFloat(getComputedStyle(scroller).scrollPaddingTop) || 0) + 20;
         positions = headings.map(heading => heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop);
         needsMeasure = false;
       }

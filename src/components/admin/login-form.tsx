@@ -4,10 +4,13 @@ import { Reveal } from "@/components/reveal";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, BookOpen, LoaderCircle, LockKeyhole } from "@/components/icons";
+import { ArrowLeft, ArrowUpRight, LoaderCircle, LockKeyhole } from "@/components/icons";
+import { DocumentIcon } from "@/components/document-icon";
+import { useSiteSettings } from "@/components/site-provider";
 
 export default function LoginForm({ initialError = "" }: { initialError?: string }) {
   const router = useRouter();
+  const site = useSiteSettings();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
 
@@ -36,21 +39,19 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
     <main className="admin-login">
       <Link href="/" className="login-back"><ArrowLeft size={15} /> 返回文档站</Link>
       <Reveal className="login-shell surface-shell"><div className="login-card surface-core">
-        <span className="login-mark"><BookOpen size={25} /></span>
-        <span className="admin-eyebrow">DOCUMENT WORKSPACE</span>
+        <span className="login-mark"><DocumentIcon icon={site.icon} size={25} /></span>
         <h1>文档工作台</h1>
         <p>管理文档、编辑草稿，确认后发布给读者。</p>
         <form method="post" action="/api/auth/login" onSubmit={submit}>
           <label htmlFor="email">邮箱地址</label>
-          <input id="email" name="email" type="email" placeholder="输入管理员邮箱" autoComplete="username" required disabled={pending} />
+          <input suppressHydrationWarning id="email" name="email" type="email" placeholder="输入管理员邮箱" autoComplete="username" required disabled={pending} />
           <label htmlFor="password">密码</label>
-          <input id="password" name="password" type="password" placeholder="输入你的密码" autoComplete="current-password" required disabled={pending} />
+          <input suppressHydrationWarning id="password" name="password" type="password" placeholder="输入你的密码" autoComplete="current-password" required disabled={pending} />
           {error && <div className="admin-inline-error" role="alert">{error}</div>}
           <button className="admin-button admin-button-primary" type="submit" disabled={pending}>{pending ? <LoaderCircle className="admin-spin" size={17} /> : <LockKeyhole size={16} />} {pending ? "正在登录…" : "进入工作台"} <span className="button-orb"><ArrowUpRight size={16} /></span></button>
         </form>
         <div className="login-footnote">草稿自动保存，发布内容独立管理。</div>
       </div></Reveal>
-      <span className="login-copyright">Documentation workspace</span>
     </main>
   );
 }

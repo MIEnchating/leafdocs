@@ -21,18 +21,24 @@ export default async function DocumentPage({ params }: Props) {
   const index = documents.findIndex(item => item.id === doc.id);
   const previous = documents[index - 1];
   const next = documents[index + 1];
-  return <div className="reader-layout">
+  const headings = documentOutline(doc.content).filter(heading => heading.title.trim());
+  return <div className={headings.length ? "reader-layout" : "reader-layout no-outline"}>
     <article className="reader-article">
       <header className="article-header">
-        <h1><DocumentIcon icon={doc.icon} size={30} />{doc.title}</h1>
-        <div className="article-meta"><CalendarDays size={13} /><span>更新于 {new Date(doc.publishedAt).toLocaleDateString("zh-CN", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" })}</span><span className="meta-divider" />文档团队</div>
+        <span className="article-icon" aria-hidden="true"><DocumentIcon icon={doc.icon} size={25} /></span>
+        <h1>{doc.title}</h1>
+        <div className="article-meta"><CalendarDays size={13} /><time dateTime={doc.publishedAt}>更新于 {new Date(doc.publishedAt).toLocaleDateString("zh-CN", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" })}</time></div>
       </header>
+      {!!headings.length && <details className="mobile-outline">
+        <summary>本页内容</summary>
+        <ul>{headings.map(item => <li key={item.id}><a href={`#${encodeURIComponent(item.id)}`}>{item.title}</a></li>)}</ul>
+      </details>}
       <DocumentContent content={doc.content} />
       {(previous || next) && <nav className="article-pagination" aria-label="相邻文档">
         {previous && <Link href={`/docs/${previous.slug}`} className="pagination-previous" rel="prev"><span><ArrowLeft size={16} />上一篇</span><strong>{previous.title}</strong></Link>}
         {next && <Link href={`/docs/${next.slug}`} className="pagination-next" rel="next"><span>下一篇<ArrowRight size={16} /></span><strong>{next.title}</strong></Link>}
       </nav>}
     </article>
-    <ReaderOutline key={doc.id} items={documentOutline(doc.content)} />
+    {!!headings.length && <ReaderOutline key={doc.id} items={headings} />}
   </div>;
 }
