@@ -7,16 +7,19 @@ export function MotionRegion({ motionKey, className = "", children }: {
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const animation = useRef<Animation | null>(null);
+  const previousKey = useRef(motionKey);
   useLayoutEffect(() => {
+    if (previousKey.current === motionKey) return;
+    previousKey.current = motionKey;
     const element = ref.current;
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (!element || preference.matches) return;
     const style = getComputedStyle(element);
-    // Animate the existing surface so navigation never remounts an editor.
+    // Animate only after switching documents so the existing editor remains mounted.
     animation.current = element.animate([
-      { opacity: .5 },
+      { opacity: .86 },
       { opacity: 1 },
-    ], { duration: 220, easing: style.getPropertyValue("--ease-ui").trim() });
+    ], { duration: 150, easing: style.getPropertyValue("--ease-ui").trim() });
     const cancel = () => animation.current?.cancel();
     preference.addEventListener("change", cancel);
     return () => { cancel(); preference.removeEventListener("change", cancel); };

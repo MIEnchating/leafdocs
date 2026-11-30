@@ -45,7 +45,7 @@ export default function TransferDialog({ currentTitle, onClose, onImport, onExpo
         setArchive(null);
         void work(async () => { setArchive(await readImportFiles(files)); });
       }} /></label>
-      <p className="transfer-help">最多 200 篇、合计 25 MB。JSON 保留目录和上传图片；Markdown 图片需使用 HTTPS 链接。</p>
+      <p className="transfer-help">最多 200 篇、合计 25 MB。JSON 保留目录、图片和附件。Markdown 使用图片与文件链接。</p>
       {archive && <div className="transfer-preview"><strong>将导入 {archive.documents.length} 篇文档</strong><ul>{archive.documents.map((doc, index) => <li key={index}>{doc.title}</li>)}</ul><p>不会覆盖已有文档；访问路径重名时自动生成新路径。</p></div>}
       <div className="ui-dialog-actions"><button className="ui-button ui-button-primary" disabled={busy || !archive} onClick={() => void work(async () => {
         if (new Blob([JSON.stringify(archive)]).size > MAX_TRANSFER_BYTES) throw new Error("转换后的内容超过 25 MB，请分批导入。");
@@ -56,9 +56,9 @@ export default function TransferDialog({ currentTitle, onClose, onImport, onExpo
         {currentTitle && <option value="current">当前文档 · {currentTitle}</option>}<option value="all">全部文档</option>
       </select></label>
       <label>文件格式<select aria-label="导出格式" value={format} disabled={busy} onChange={event => setFormat(event.target.value as "json" | "markdown")}>
-        <option value="json">JSON · 保留目录、块数据和图片</option>{scope === "current" && <option value="markdown">Markdown · 通用文档格式</option>}
+        <option value="json">JSON · 保留目录、块数据、图片和附件</option>{scope === "current" && <option value="markdown">Markdown · 通用文档格式</option>}
       </select></label>
-      <p>{format === "json" ? "导出当前草稿内容与上传图片，不包含账号、站点设置、发布快照或历史版本。" : "导出当前草稿为 Markdown。部分块样式会简化，图片以当前站点的链接引用。"}</p>
+      <p>{format === "json" ? "导出选中的草稿内容、图片和附件。" : "导出当前草稿为 Markdown。部分块样式会简化，图片和附件以链接引用。"}</p>
       <div className="ui-dialog-actions"><button className="ui-button ui-button-primary" disabled={busy} onClick={() => void work(async () => { await onExport(scope, format); setNotice("导出文件已准备好，请查看浏览器下载。"); })}>{busy ? <><LoaderCircle size={15} className="admin-spin" /> 正在导出…</> : "导出并下载"}</button></div>
     </section>}
     {error && <p className="ui-form-error" role="alert">{error}</p>}

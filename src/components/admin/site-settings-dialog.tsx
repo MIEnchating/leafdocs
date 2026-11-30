@@ -50,6 +50,7 @@ export function SiteSettingsDialog({ open, onClose }: { open: boolean; onClose: 
     <header className="panel-heading"><h2>站点设置</h2><button className="icon-button" aria-label="关闭站点设置" onClick={() => void close()} disabled={saving}><X size={18} /></button></header>
     <form onSubmit={save} className="site-settings-form">
       <div className="site-identity-fields"><IconPicker label="站点图标" value={draft.icon} onChange={icon => setDraft(value => ({ ...value, icon }))} disabled={loading || saving} /><label>文档站名称<input autoFocus aria-label="文档站名称" value={draft.title} onChange={event => setDraft(value => ({ ...value, title: event.target.value }))} maxLength={60} required disabled={loading || saving} /></label></div>
+      <p className="-mt-3 text-xs text-[var(--muted)]">站点图标会显示在文档站顶栏和浏览器标签页。</p>
       <label>站点简介<textarea aria-label="站点简介" rows={3} value={draft.description} onChange={event => setDraft(value => ({ ...value, description: event.target.value }))} maxLength={240} disabled={loading || saving} /></label>
       {error && <p role="alert" className="ui-form-error">{error}</p>}
       <div className="ui-dialog-actions"><button type="button" className="ui-button" onClick={() => void close()} disabled={saving}>取消</button><button className="ui-button ui-button-primary" disabled={loading || saving || !dirty}>{saving ? "正在保存…" : "保存设置"}</button></div>

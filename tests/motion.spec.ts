@@ -20,22 +20,79 @@ test("reading transitions preserve content and stop when reduced motion is enabl
   await page.goto("/");
   const region = page.locator("[data-motion-region]");
   await expect(page.getByRole("button", { name: "切换主题" })).toBeEnabled();
-  const initialCount = Number(await region.getAttribute("data-motion-count"));
-  expect(initialCount).toBeGreaterThan(0);
-  await expect(region).toHaveAttribute("data-motion-start-opacity", "0.5");
-  await expect(region).toHaveAttribute("data-motion-duration", "220");
-  await expect(region).toHaveAttribute("data-motion-finished", "true");
+  await expect(region).not.toHaveAttribute("data-motion-count", /.+/);
   await page.locator(".public-sidebar a[href='/docs/channels']").click();
   await expect(page).toHaveURL(/\/docs\/channels$/);
-  await expect(region).toHaveAttribute("data-motion-count", String(initialCount + 1));
+  await expect(region).toHaveAttribute("data-motion-count", "1");
+  await expect(region).toHaveAttribute("data-motion-start-opacity", "0.86");
+  await expect(region).toHaveAttribute("data-motion-duration", "150");
+  await expect(region).toHaveAttribute("data-motion-finished", "true");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator(".public-sidebar .sidebar-link.active")).toHaveCSS("box-shadow", "none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => region.evaluate(element => element.getAnimations().length)).toBe(0);
   await page.locator(".public-sidebar a[href='/docs/first-request']").click();
   await expect(page).toHaveURL(/\/docs\/first-request$/);
-  await expect(region).toHaveAttribute("data-motion-count", String(initialCount + 1));
+  await expect(region).toHaveAttribute("data-motion-count", "1");
   await expect(page.locator(".theme-trigger")).toHaveCSS("transition-duration", "0s");
+});
+
+test("desktop search, appearance and directory provide motion without disabled controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(page.locator(".public-app button:disabled:visible")).toHaveCount(0);
+
+  const directory = page.getByRole("navigation", { name: "文档目录", exact: true });
+  const sidebar = page.locator(".public-sidebar");
+  await sidebar.evaluate(node => node.addEventListener("transitionrun", event => {
+    if (event instanceof TransitionEvent && event.propertyName === "transform" && event.target === node) {
+      node.setAttribute("data-slide-started", "true");
+    }
+  }));
+  await page.getByRole("button", { name: "收起文档目录" }).click();
+  await expect(sidebar).toHaveAttribute("data-slide-started", "true");
+  await expect(sidebar).toHaveCSS("visibility", "hidden");
+  await expect(directory).toHaveCount(0);
+  await page.getByRole("button", { name: "展开文档目录" }).click();
+  await expect(directory).toBeVisible();
+
+  for (const [button, dialog] of [["搜索文档…", "搜索文档"], ["切换主题", "主题选择"]]) {
+    await page.getByRole("button", { name: button, exact: button !== "搜索文档…" }).click();
+    const panel = page.getByRole("dialog", { name: dialog, exact: true });
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS("animation-name", "surface-enter");
+    await page.keyboard.press("Escape");
+    await expect(panel).not.toBeVisible();
+  }
+});
+
+test("mobile directory slides in from its edge and honors reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "打开文档目录" });
+  const drawer = page.getByRole("dialog", { name: "浏览文档目录" });
+  const element = page.locator(".mobile-nav-dialog");
+  await element.evaluate(node => {
+    node.addEventListener("animationstart", event => {
+      if (event instanceof AnimationEvent && event.animationName === "surface-enter" && getComputedStyle(node).getPropertyValue("--surface-from").trim() === "translateX(-100%)") {
+        node.setAttribute("data-slid-from-edge", "true");
+      }
+    });
+  });
+  await trigger.click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toHaveAttribute("data-slid-from-edge", "true");
+  await expect.poll(async () => (await drawer.boundingBox())?.x).toBe(0);
+  expect((await drawer.boundingBox())?.height).toBe(740);
+  await drawer.getByRole("button", { name: "关闭文档目录" }).click();
+  await expect(drawer).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await trigger.click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toHaveCSS("transition-duration", "0s");
+  await expect(drawer).toHaveCSS("animation-name", "none");
+  expect((await drawer.boundingBox())?.x).toBe(0);
 });
 
 test("animated menus and collapsible settings preserve focus and editor state", async ({ page, context }) => {

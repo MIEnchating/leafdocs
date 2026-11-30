@@ -1,16 +1,18 @@
 import Link from "next/link";
-import { BookOpen, ChevronRight } from "@/components/icons";
-import { CoverArt } from "@/components/cover-art";
+import { ChevronRight, FileText } from "@/components/icons";
 import { DocumentIcon } from "@/components/document-icon";
-import { getPublishedDocuments } from "@/lib/server/documents";
+import { PublicSearchButton } from "@/components/public-shell";
+import { documentTreeOrder } from "@/lib/document-tree";
+import { getPublishedDocuments } from "@/lib/server/published-documents";
 import { getSiteSettings } from "@/lib/server/site-settings";
 
-const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "UTC" });
+const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", timeZone: "Asia/Shanghai" });
+const fullDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" });
 
 export default async function HomePage() {
   const [documents, site] = await Promise.all([getPublishedDocuments(), getSiteSettings()]);
-  const first = documents[0];
-  const titles = new Map(documents.map(doc => [doc.id, doc.title]));
+  const entries = documentTreeOrder(documents);
+  const recent = [...documents].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3);
 
   return (
     <div className="home-page">
@@ -18,44 +20,55 @@ export default async function HomePage() {
         <div className="library-intro">
           <h1>{site.title}</h1>
           {site.description && <p>{site.description}</p>}
-          <Link className="button library-start" href={first ? `/docs/${first.slug}` : "/admin"}>
-            <BookOpen size={19} />{first ? "开始阅读" : "创建文档"}
-          </Link>
         </div>
-        <CoverArt icon={site.icon} />
+        <PublicSearchButton className="library-search" />
       </header>
-      <section className="library-section" aria-labelledby="guides-heading">
-        <div className="section-heading">
-          <h2 id="guides-heading">全部文档</h2>
-          <span>{documents.length} 篇文档</span>
-        </div>
-        {documents.length ? (
-          <ul className="library-grid">
-            {documents.map(doc => {
-              const parent = doc.parentId ? titles.get(doc.parentId) : undefined;
-              return (
-                <li key={doc.id}>
-                  <Link href={`/docs/${doc.slug}`} className="library-document">
-                    <span className="library-card-top">
-                      <span className="library-document-icon"><DocumentIcon icon={doc.icon} size={22} /></span>
-                      <ChevronRight size={18} />
+      <div className="library-body">
+        <section className="library-section" aria-labelledby="guides-heading">
+          <div className="section-heading">
+            <h2 id="guides-heading">全部文档</h2>
+            <span>{documents.length} 篇</span>
+          </div>
+          {entries.length ? (
+            <ul className="library-list">
+              {entries.map(({ document, depth }) => (
+                <li key={document.id}>
+                  <Link href={`/docs/${document.slug}`} className="library-document">
+                    <span className="library-document-copy" style={{ paddingInlineStart: Math.min(depth, 4) * 15 }}>
+                      <span className="library-document-icon" aria-hidden="true"><DocumentIcon icon={document.icon} size={19} /></span>
+                      <span className="library-document-title">{document.title}</span>
                     </span>
-                    <h3>{doc.title}</h3>
-                    {parent && <span className="library-parent">{parent}</span>}
-                    <time dateTime={doc.publishedAt}>{dateFormat.format(new Date(doc.publishedAt))}</time>
+                    <ChevronRight size={16} />
                   </Link>
                 </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <div className="empty-docs">
-            <BookOpen size={28} />
-            <h3>暂无已发布文档</h3>
-            <Link className="text-link" href="/admin">进入工作台</Link>
-          </div>
+              ))}
+            </ul>
+          ) : (
+            <div className="empty-docs">
+              <FileText size={22} /><p>暂无已发布文档</p>
+              <Link className="text-link" href="/admin">进入工作台</Link>
+            </div>
+          )}
+        </section>
+        {recent.length > 0 && (
+          <section className="library-recent" aria-labelledby="recent-heading">
+            <h2 id="recent-heading">最近更新</h2>
+            <ul>
+              {recent.map(document => (
+                <li key={document.id}>
+                  <Link href={`/docs/${document.slug}`}>
+                    <span className="library-recent-icon" aria-hidden="true"><DocumentIcon icon={document.icon} size={17} /></span>
+                    <strong>{document.title}</strong>
+                    <time dateTime={document.publishedAt} title={fullDate.format(new Date(document.publishedAt))}>
+                      {shortDate.format(new Date(document.publishedAt))}
+                    </time>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </section>
+      </div>
     </div>
   );
 }

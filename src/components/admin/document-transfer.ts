@@ -1,6 +1,36 @@
 import type { PartialBlock } from "@blocknote/core";
 import type { DocumentDetail } from "@/lib/types";
 import { MAX_TRANSFER_BYTES, MAX_TRANSFER_DOCUMENTS, type DocumentArchive } from "@/lib/transfer";
+import { isCalloutTone } from "@/lib/callouts";
+
+type MarkdownBlock = { type?: string; props?: { tone?: string }; content?: unknown; children?: MarkdownBlock[] };
+type TextPart = { type?: string; text?: string };
+
+function readMarkdownCallouts(blocks: MarkdownBlock[]): MarkdownBlock[] {
+  return blocks.map(block => {
+    const children = block.children ? readMarkdownCallouts(block.children) : undefined;
+    if (block.type === "quote" && Array.isArray(block.content)) {
+      const [first, ...rest] = block.content as TextPart[];
+      const marker = first?.type === "text" ? /^\[!([A-Z]+)\](?:\s+|$)/i.exec(first.text ?? "") : null;
+      const tone = marker?.[1].toLowerCase();
+      if (marker && isCalloutTone(tone)) {
+        const text = (first.text ?? "").slice(marker[0].length);
+        return { ...block, type: "callout", props: { tone }, content: text ? [{ ...first, text }, ...rest] : rest, children };
+      }
+    }
+    return { ...block, children };
+  });
+}
+
+function writeMarkdownCallouts(blocks: MarkdownBlock[], marker: string): MarkdownBlock[] {
+  return blocks.map(block => {
+    const children = block.children ? writeMarkdownCallouts(block.children, marker) : undefined;
+    if (block.type !== "callout") return { ...block, children };
+    const tone = isCalloutTone(block.props?.tone) ? block.props.tone : "note";
+    const content = Array.isArray(block.content) ? block.content : [{ type: "text", text: inlineText(block.content), styles: {} }];
+    return { ...block, type: "quote", props: {}, content: [{ type: "text", text: `${marker}${tone.toUpperCase()} `, styles: {} }, ...content], children };
+  });
+}
 
 export function downloadFile(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -50,7 +80,8 @@ export async function readImportFiles(files: File[]): Promise<DocumentArchive> {
       if (!title.trim() || title.length > 160) throw new Error("文档标题需为 1 至 160 个字符，请调整文件名或首行标题。");
       const id = crypto.randomUUID();
       const baseSlug = title.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 130).replace(/-$/, "") || "import";
-      documents.push({ id, title, slug: `${baseSlug}-${id.slice(0, 8)}`, icon: "📄", parentId: null, position, content: editor.tryParseMarkdownToBlocks(markdown) });
+      const content = readMarkdownCallouts(editor.tryParseMarkdownToBlocks(markdown) as MarkdownBlock[]);
+      documents.push({ id, title, slug: `${baseSlug}-${id.slice(0, 8)}`, icon: "📄", parentId: null, position, content });
     }
     return { format: "leafdocs", version: 1, documents, assets: [] };
   } finally { editor._tiptapEditor.destroy(); }
@@ -62,8 +93,15 @@ export async function downloadMarkdown(doc: DocumentDetail) {
   try {
     const content = JSON.parse(JSON.stringify(doc.content, (key, value) =>
       (key === "url" || key === "href") && typeof value === "string" && /^\/(?!\/)/.test(value) ? `${window.location.origin}${value}` : value,
-    )) as PartialBlock[];
+    )) as MarkdownBlock[];
+    const markerId = crypto.randomUUID?.() ?? Date.now().toString(36);
+    const marker = `LEAFDOCSCALLOUT${markerId.replace(/-/g, "")}`;
+    const blocks = writeMarkdownCallouts(content, marker) as PartialBlock[];
+    const markdown = editor.blocksToMarkdownLossy(blocks).replace(
+      new RegExp(`^([ \\t]*> ?)${marker}([A-Z]+)(?:[ \\t]+)?`, "gm"),
+      (_match, quote: string, tone: string) => `${quote}[!${tone}]\n${quote}`,
+    );
     const title = doc.title.replace(/[\\`*_{}[\]<>]/g, "\\$&");
-    downloadFile(`${doc.slug}.md`, `# ${title}\n\n${editor.blocksToMarkdownLossy(content)}\n`, "text/markdown;charset=utf-8");
+    downloadFile(`${doc.slug}.md`, `# ${title}\n\n${markdown}\n`, "text/markdown;charset=utf-8");
   } finally { editor._tiptapEditor.destroy(); }
 }

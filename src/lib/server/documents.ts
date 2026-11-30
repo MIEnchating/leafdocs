@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { cache } from "react";
 import { Prisma, type Document } from "@prisma/client";
-import type { DocumentDetail, DocumentSummary, PublishedDocument, RevisionSummary } from "@/lib/types";
+import type { DocumentDetail, DocumentSummary, RevisionSummary } from "@/lib/types";
 import { prisma } from "./db";
 import { HttpError } from "./http";
 import { contentText, createBody, patchBody, restoreBody, versionBody } from "./validation";
@@ -22,16 +21,6 @@ function summary(doc: SummaryRow): DocumentSummary {
 
 function detail(doc: Document): DocumentDetail {
   return { ...summary(doc), content: doc.content as unknown[] };
-}
-
-const publishedSelect = { id: true, publishedTitle: true, publishedSlug: true, publishedIcon: true, publishedContent: true, publishedAt: true, publishedParentId: true, publishedPosition: true } satisfies Prisma.DocumentSelect;
-function published(doc: Prisma.DocumentGetPayload<{ select: typeof publishedSelect }>): PublishedDocument {
-  // Every reader field comes from the published snapshot, including navigation.
-  return {
-    id: doc.id, title: doc.publishedTitle!, slug: doc.publishedSlug!, icon: doc.publishedIcon!,
-    content: doc.publishedContent as unknown[], publishedAt: doc.publishedAt!.toISOString(),
-    parentId: doc.publishedParentId, position: doc.publishedPosition ?? 0,
-  };
 }
 
 async function existing(tx: Tx, id: string): Promise<Document> {
@@ -62,6 +51,18 @@ async function recordRevision(tx: Tx, doc: Document): Promise<void> {
     documentId: doc.id, title: doc.title, slug: doc.slug, icon: doc.icon,
     content: doc.content as Prisma.InputJsonValue, version: doc.version,
   } });
+}
+
+async function updateVersionedDocument(
+  tx: Tx, id: string, version: number, data: Prisma.DocumentUpdateManyMutationInput,
+): Promise<DocumentDetail> {
+  const [updated] = await tx.document.updateManyAndReturn({
+    where: { id, version },
+    data: { ...data, version: { increment: 1 } },
+  });
+  if (!updated) throw new HttpError(409, "文档版本已变化，请刷新后重试。");
+  await recordRevision(tx, updated);
+  return detail(updated);
 }
 
 async function publishedParentAllowed(tx: Tx, parentId: string | null, id: string): Promise<void> {
@@ -103,18 +104,26 @@ export async function createDocument(input: unknown): Promise<DocumentDetail> {
 
 export async function updateDocument(id: string, input: unknown): Promise<DocumentDetail> {
   const { version, content, ...fields } = patchBody.parse(input);
-  return prisma.$transaction(async (tx) => {
-    const current = await existing(tx, id);
-    checkVersion(current, version);
-    if (fields.parentId !== undefined) await parentAllowed(tx, fields.parentId, id);
-    const changed = await tx.document.updateMany({ where: { id, version }, data: {
-      ...fields, ...(content !== undefined ? { content: content as Prisma.InputJsonValue } : {}), version: { increment: 1 },
-    } });
-    if (changed.count !== 1) throw new HttpError(409, "文档版本已变化，请刷新后重试。");
-    const doc = await existing(tx, id);
-    await recordRevision(tx, doc);
-    return detail(doc);
-  }, transactionOptions);
+  // Independent saves rely on the atomic version predicate. Moving a document also reads its ancestors.
+  const options = fields.parentId === undefined
+    ? { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted }
+    : transactionOptions;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const current = await existing(tx, id);
+        checkVersion(current, version);
+        if (fields.parentId !== undefined) await parentAllowed(tx, fields.parentId, id);
+        return updateVersionedDocument(tx, id, version, {
+          ...fields, ...(content !== undefined ? { content: content as Prisma.InputJsonValue } : {}),
+        });
+      }, options);
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2034") throw error;
+      // A serialization failure rolled back the whole save. Recheck the draft version on retry.
+      if (attempt === 3) throw new HttpError(503, "保存暂时繁忙。修改仍保留在当前页面，请重试保存。");
+    }
+  }
 }
 
 export async function deleteDocument(id: string): Promise<void> {
@@ -134,16 +143,12 @@ export async function publishDocument(id: string, input: unknown): Promise<Docum
     const current = await existing(tx, id);
     checkVersion(current, version);
     await publishedParentAllowed(tx, current.parentId, id);
-    const updated = await tx.document.updateMany({ where: { id, version }, data: {
+    return updateVersionedDocument(tx, id, version, {
       publishedTitle: current.title, publishedSlug: current.slug, publishedIcon: current.icon,
       publishedContent: current.content as Prisma.InputJsonValue, publishedText: contentText(current.content),
       publishedParentId: current.parentId, publishedPosition: current.position,
-      publishedAt: new Date(), publishedVersion: version + 1, version: { increment: 1 },
-    } });
-    if (updated.count !== 1) throw new HttpError(409, "文档版本已变化，请刷新后重试。");
-    const doc = await existing(tx, id);
-    await recordRevision(tx, doc);
-    return detail(doc);
+      publishedAt: new Date(), publishedVersion: version + 1,
+    });
   }, transactionOptions);
 }
 
@@ -173,45 +178,9 @@ export async function restoreDocument(id: string, input: unknown): Promise<Docum
     checkVersion(current, version);
     const revision = await tx.revision.findFirst({ where: { id: revisionId, documentId: id } });
     if (!revision) throw new HttpError(404, "历史版本不存在。");
-    const changed = await tx.document.updateMany({ where: { id, version }, data: {
+    return updateVersionedDocument(tx, id, version, {
       title: revision.title, slug: revision.slug, icon: revision.icon,
-      content: revision.content as Prisma.InputJsonValue, version: { increment: 1 },
-    } });
-    if (changed.count !== 1) throw new HttpError(409, "文档版本已变化，请刷新后重试。");
-    const doc = await existing(tx, id);
-    await recordRevision(tx, doc);
-    return detail(doc);
+      content: revision.content as Prisma.InputJsonValue,
+    });
   }, transactionOptions);
-}
-
-export const getPublishedDocuments = cache(async () => {
-  const docs = await prisma.document.findMany({
-    select: { id: true, publishedTitle: true, publishedSlug: true, publishedIcon: true, publishedParentId: true, publishedPosition: true, publishedAt: true },
-    where: { publishedAt: { not: null } }, orderBy: [{ publishedPosition: "asc" }, { createdAt: "asc" }],
-  });
-  return docs.map(doc => ({ id: doc.id, title: doc.publishedTitle!, slug: doc.publishedSlug!, icon: doc.publishedIcon!, parentId: doc.publishedParentId, position: doc.publishedPosition ?? 0, publishedAt: doc.publishedAt!.toISOString() }));
-});
-
-export const getPublishedDocument = cache(async (slug: string): Promise<PublishedDocument | null> => {
-  const doc = await prisma.document.findFirst({ select: publishedSelect, where: { publishedSlug: slug, publishedAt: { not: null } } });
-  return doc ? published(doc) : null;
-});
-
-export async function searchPublishedDocuments(query: string) {
-  const q = query.trim().slice(0, 120);
-  if (!q) return [];
-  const docs = await prisma.document.findMany({
-    where: { publishedAt: { not: null }, OR: [
-      { publishedTitle: { contains: q, mode: "insensitive" } },
-      { publishedText: { contains: q, mode: "insensitive" } },
-    ] },
-    select: { id: true, publishedTitle: true, publishedSlug: true, publishedText: true },
-    take: 20, orderBy: { publishedPosition: "asc" },
-  });
-  return docs.map((doc) => {
-    const index = doc.publishedText.toLocaleLowerCase().indexOf(q.toLocaleLowerCase());
-    const start = Math.max(0, index - 45);
-    const excerpt = (start > 0 ? "…" : "") + doc.publishedText.slice(start, start + 160) + (doc.publishedText.length > start + 160 ? "…" : "");
-    return { id: doc.id, title: doc.publishedTitle!, slug: doc.publishedSlug!, excerpt };
-  });
 }

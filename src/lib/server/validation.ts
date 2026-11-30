@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { HttpError } from "./http";
+import { isCalloutTone } from "../callouts";
+import { parseAttachmentUrl } from "../attachments";
 
 export const documentId = z.string().min(1).max(128);
 export const versionBody = z.object({ version: z.number().int().positive() }).strict();
@@ -7,7 +9,8 @@ export const titleValue = z.string().trim().min(1, "请输入文档标题。").m
 export const slugValue = z.string().trim().min(1).max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "文档地址只能使用小写英文字母、数字和连字符。");
 const parentValue = documentId.nullable();
 
-const blockTypes = new Set(["paragraph", "heading", "bulletListItem", "numberedListItem", "checkListItem", "toggleListItem", "codeBlock", "table", "image", "video", "audio", "file", "divider", "quote"]);
+const blockTypes = new Set(["paragraph", "heading", "bulletListItem", "numberedListItem", "checkListItem", "toggleListItem", "codeBlock", "table", "image", "video", "audio", "file", "divider", "quote", "callout"]);
+const attachmentBlockTypes = new Set(["file", "video", "audio"]);
 const styleTypes = new Set(["bold", "italic", "underline", "strike", "code", "textColor", "backgroundColor"]);
 const colorValues = new Set(["default", "gray", "brown", "red", "orange", "yellow", "green", "blue", "purple", "pink"]);
 
@@ -70,12 +73,13 @@ export function validateContent(value: unknown): unknown[] {
       if (block.props !== undefined) {
         if (!object(block.props)) fail();
         for (const [key, item] of Object.entries(block.props)) {
-          if (["url", "href"].includes(key) && !safeUrl(item, true)) fail();
+          if (["url", "href"].includes(key) && !safeUrl(item, true) && !(attachmentBlockTypes.has(block.type) && parseAttachmentUrl(item))) fail();
           if (!["string", "number", "boolean"].includes(typeof item) && item !== null) fail();
           if (typeof item === "string" && item.length > 10000) fail();
           if (typeof item === "number" && !Number.isFinite(item)) fail();
         }
         if (block.type === "heading" && block.props.level !== undefined && ![1, 2, 3, 4, 5, 6].includes(block.props.level as number)) fail();
+        if (block.type === "callout" && block.props.tone !== undefined && !isCalloutTone(block.props.tone)) fail();
       }
       if (block.type === "table") {
         const table = block.content;

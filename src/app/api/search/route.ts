@@ -1,4 +1,4 @@
-import { searchPublishedDocuments } from "@/lib/server/documents";
+import { searchPublishedDocuments } from "@/lib/server/published-documents";
 import { route } from "@/lib/server/http";
 export const runtime = "nodejs";
 export async function GET(request: Request) {

@@ -1,9 +1,8 @@
-/* Keep the toolbar neutral; content colors come from the selected Shiki theme. */
+/* Keep the toolbar neutral. Syntax colors follow the page appearance. */
 .code-block-modern {
   --code-background: #fff;
-  --code-border: rgb(29 40 50 / .05);
-  --code-toolbar: #fff;
-  --code-toolbar-border: rgb(29 40 50 / .04);
+  --code-toolbar: var(--sidebar);
+  --code-toolbar-border: var(--border);
   --code-label: #787774;
   --code-copy-border: transparent;
   --code-copy-color: #555;
@@ -14,26 +13,23 @@
   --scroll-thumb: #c4c4c1;
   --scroll-thumb-hover: #91918e;
 }
-html[data-code-theme="forest"] .code-block-modern {
-  --code-background: #0d1117;
-  --code-hover: #20242b;
-  --code-selection: #344454;
-  --code-gutter: #9199a3;
-}
-html[data-code-theme="midnight"] .code-block-modern {
+html[data-appearance="dark"] .code-block-modern {
   --code-background: #1f1f1f;
+  --code-label: #bcc6d2;
+  --code-copy-color: #d5dce5;
   --code-hover: #303030;
+  --code-hover-text: #fff;
   --code-selection: #444;
   --code-gutter: #aaa;
+  --scroll-thumb: #657080;
+  --scroll-thumb-hover: #8f9cac;
 }
 .document-content .code-block-modern {
-  margin: 24px 0;
+  margin: 19px 0;
   overflow: hidden;
-  border: 0;
-  border-radius: 22px;
-  padding: 6px;
-  background: var(--shell);
-  box-shadow: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--code-background);
 }
 
 .code-toolbar {
@@ -46,23 +42,6 @@ html[data-code-theme="midnight"] .code-block-modern {
   background: var(--code-toolbar);
   color: var(--code-label);
 }
-
-.code-dots {
-  display: flex;
-  gap: 5px;
-  margin-right: 2px;
-}
-
-.code-dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d4d4d1;
-}
-
-
-
-
 
 .code-language {
   color: var(--code-label);
@@ -77,16 +56,11 @@ html[data-code-theme="midnight"] .code-block-modern {
   margin-left: auto;
   padding: 5px 8px;
   border: 1px solid var(--code-copy-border);
-  border-radius: 999px;
+  border-radius: 6px;
   background: transparent;
   color: var(--code-copy-color);
-  font-size: 10px;
+  font-size: 12px;
   transition: transform var(--duration-ui) var(--ease-ui);
-}
-
-.code-copy:hover {
-  background: #f7f6f3;
-  color: #111;
 }
 
 .code-scroll-area {
@@ -147,12 +121,6 @@ html[data-code-theme="midnight"] .code-block-modern {
 }
 
 @media (max-width: 640px) {
-  .document-content .code-block-modern {
-    margin-left: -4px;
-    margin-right: -4px;
-    border-radius: 22px;
-  }
-
   .code-toolbar { height: 38px; }
 
   .document-content .code-scroll-area pre {
@@ -166,20 +134,9 @@ html[data-code-theme="midnight"] .code-block-modern {
   }
 }
 
-.code-core { overflow: hidden; border-radius: 16px; background: var(--code-background); }
+.code-core { overflow: hidden; border-radius: inherit; background: var(--code-background); }
 .code-copy:active { transform: scale(.96); }
 
-/* The toolbar follows the code palette, including when chosen independently. */
-html:is([data-code-theme="forest"], [data-code-theme="midnight"]) .code-block-modern {
-  --code-toolbar: var(--code-background);
-  --code-toolbar-border: rgb(220 230 245 / .14);
-  --code-label: #bcc6d2;
-  --code-copy-color: #d5dce5;
-  --code-hover-text: #fff;
-  --scroll-thumb: #657080;
-  --scroll-thumb-hover: #8f9cac;
-}
 .code-copy:hover { background: var(--code-hover); color: var(--code-hover-text); }
-.code-dots i { background: var(--code-gutter); opacity: .55; }
 .code-plain { counter-reset:code-line; color:var(--code-copy-color); }
 .plain-line::before { counter-increment:code-line; content:counter(code-line); display:inline-block; width:calc(var(--rs-line-numbers-width) + var(--rs-line-numbers-padding-left) + var(--rs-line-numbers-padding-right)); padding-left:var(--rs-line-numbers-padding-left); padding-right:var(--rs-line-numbers-padding-right); text-align:right; color:var(--code-gutter); user-select:none; }

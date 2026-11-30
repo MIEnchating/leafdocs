@@ -12,11 +12,11 @@ const snapshot=async name=>{await page.waitForLoadState('networkidle');await pag
 const noOverflow=async()=>{if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Page overflow');};
 await page.goto(base);await page.evaluate(()=>document.fonts.ready);await noOverflow();await snapshot('home');
 await page.getByRole('button',{name:'切换主题'}).click();
-await page.getByRole('button',{name:'浅石 冷灰与留白'}).click();
+await page.getByRole('button',{name:'深色',exact:true}).click();
 await page.reload();
-await page.waitForFunction(()=>document.documentElement.dataset.theme==='stone');
+await page.waitForFunction(()=>document.documentElement.dataset.theme==='graphite');
 await page.getByRole('button',{name:'切换主题'}).click();
-await page.getByRole('button',{name:'纸白 白纸与黑墨'}).click();
+await page.getByRole('button',{name:'浅色',exact:true}).click();
 await page.getByRole('button',{name:'关闭主题选择'}).click();
 await page.getByRole('button',{name:/搜索文档/}).click();
 await page.getByRole('textbox',{name:'搜索文档'}).fill('令牌');
@@ -25,7 +25,7 @@ await page.getByRole('button',{name:'关闭搜索'}).click();
 await page.goto(base+'/docs/first-request');await page.locator('.rs-line-number').first().waitFor();await noOverflow();await snapshot('reader');
 await page.setViewportSize({width:390,height:844});await noOverflow();await snapshot('reader-mobile');
 await page.goto(base);await noOverflow();await snapshot('home-mobile');
-await page.getByRole('button',{name:'打开文档目录'}).click();await page.getByRole('button',{name:'搜索文档… ⌘ K'}).waitFor();
+await page.getByRole('button',{name:'打开文档目录'}).click();await page.getByRole('dialog',{name:'浏览文档目录'}).getByRole('button',{name:/搜索文档/}).waitFor();
 await page.goto(base+'/login');await noOverflow();await snapshot('login-mobile');
 await page.setViewportSize({width:1440,height:1000});await snapshot('login');
 // Credentials are never captured in screenshots or request traces.

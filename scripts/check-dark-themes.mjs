@@ -27,7 +27,10 @@ async function checkNavigation() {
   });
 }
 await page.goto(base + '/docs/first-request');
-for (const [theme, name] of [['paper','纸白 白纸与黑墨'],['stone','浅石 冷灰与留白'],['linen','亚麻 温暖的阅读底色'],['graphite','石墨黑 沉静的中性暗色'],['midnight','午夜蓝 深蓝与冰蓝微光'],['pine','松墨绿 墨绿与柔和薄荷']]) {
+for (const [theme, name, appearance, codeBackground] of [
+  ['paper', '浅色', 'light', 'rgb(255, 255, 255)'],
+  ['graphite', '深色', 'dark', 'rgb(31, 31, 31)'],
+]) {
   await page.getByRole('button', { name: '切换主题' }).click();
   await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button', { name: '关闭主题选择' }).click();
@@ -36,28 +39,18 @@ for (const [theme, name] of [['paper','纸白 白纸与黑墨'],['stone','浅石
   assert(nav.ratio >= 4.5, `${theme}: navigation contrast ${nav.ratio}`);
   assert(nav.font >= 14 && !nav.overflow, `${theme}: navigation sizing or page overflow`);
   console.log(`${theme}: menu contrast ${nav.ratio.toFixed(2)}:1`);
-  if (['graphite','midnight','pine'].includes(theme)) {
-    await snapshot(`reader-${theme}`);
-    assert.equal(await page.locator('html').getAttribute('data-appearance'), 'dark');
-    assert.notEqual(await page.locator('html').getAttribute('data-code-theme'), 'paper');
-  }
+  await snapshot(`reader-${theme}`);
+  assert.equal(await page.locator('html').getAttribute('data-appearance'), appearance);
+  assert.equal(await page.locator('.code-block-modern').first().evaluate(element => getComputedStyle(element).backgroundColor), codeBackground);
 }
 await page.reload();
-await page.waitForFunction(() => document.documentElement.dataset.theme === 'pine');
-await page.getByRole('button', { name: '切换主题' }).click();
-await page.getByRole('button', { name: '纸白 · GitHub Light', exact: true }).click();
-await page.getByRole('button', { name: '关闭主题选择' }).click();
-await page.reload();
-await page.waitForFunction(() => document.documentElement.dataset.theme === 'pine' && document.documentElement.dataset.codeTheme === 'paper');
-await page.getByRole('button', { name: '切换主题' }).click();
-await page.getByRole('button', { name: '跟随网站主题', exact: true }).click();
-await page.getByRole('button', { name: '关闭主题选择' }).click();
+await page.waitForFunction(() => document.documentElement.dataset.theme === 'graphite');
 await page.goto(base);
-await snapshot('home-pine');
+await snapshot('home-graphite');
 await page.setViewportSize({ width: 390, height: 844 });
 await page.getByRole('button', { name: '切换主题' }).click();
 await snapshot('themes-dark-mobile');
-assert(await page.getByRole('button', { name: '跟随网站主题', exact: true }).isVisible());
+assert.deepEqual(await page.getByRole('group', { name: '网站主题' }).getByRole('button').allTextContents(), ['浅色', '深色']);
 await page.getByRole('button', { name: '关闭主题选择' }).click();
 await page.getByRole('button', { name: '打开文档目录' }).click();
 await snapshot('menu-dark-mobile');
@@ -75,7 +68,7 @@ await page.locator('.bn-container.dark').first().waitFor();
 await snapshot('workspace-dark');
 await page.reload();
 await page.locator('.bn-container.dark').first().waitFor();
-assert.equal(await page.locator('html').getAttribute('data-theme'), 'pine');
+assert.equal(await page.locator('html').getAttribute('data-theme'), 'graphite');
 await browser.close();
 assert.deepEqual(errors, []);
-console.log('All palettes, code override/persistence, mobile menus, login and dark editor verified.');
+console.log('Light and dark themes, matching code colors, mobile menus, login, dark editor and persistence verified.');

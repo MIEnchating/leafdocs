@@ -1,15 +1,17 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { unlink } from "node:fs/promises";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { MAX_ATTACHMENT_SIZE } from "../attachments";
+import { MAX_TRANSFER_DOCUMENTS, type DocumentArchive, type ImportResult } from "../transfer";
 import { prisma } from "./db";
 import { HttpError } from "./http";
+import {
+  decodeArchiveAssets, includeArchiveAssets, isArchiveAssetUrl, mapUrls,
+  relativeAttachmentUrl, stageArchiveAssets,
+} from "./transfer-assets";
 import { documentId, slugValue, titleValue, validateContent } from "./validation";
-import { imageType, MAX_IMAGE_SIZE, serveUpload, uploadDirectory } from "./uploads";
-import { MAX_TRANSFER_BYTES, MAX_TRANSFER_DOCUMENTS, type DocumentArchive, type ImportResult } from "../transfer";
 
-const uploadUrl = /^\/api\/uploads\/([a-f0-9]{48}\.(png|jpg|gif|webp))$/;
 const archiveSchema = z.object({
   format: z.literal("leafdocs"), version: z.literal(1), exportedAt: z.string().optional(),
   documents: z.array(z.object({
@@ -17,18 +19,8 @@ const archiveSchema = z.object({
     parentId: documentId.nullable(), position: z.number().int().min(0).max(1_000_000),
     content: z.unknown().transform(validateContent),
   }).strict()).min(1).max(MAX_TRANSFER_DOCUMENTS),
-  assets: z.array(z.object({ url: z.string().regex(uploadUrl), data: z.string().max(Math.ceil(MAX_IMAGE_SIZE / 3) * 4) }).strict()).max(500),
+  assets: z.array(z.object({ url: z.string().refine(isArchiveAssetUrl, "上传资源地址不正确。"), data: z.string().max(Math.ceil(MAX_ATTACHMENT_SIZE / 3) * 4) }).strict()).max(500),
 }).strict();
-
-// Only URL fields are rewritten; literal examples inside code blocks stay intact.
-function mapUrls(value: unknown, visit: (url: string) => string, depth = 0): unknown {
-  if (depth > 50) throw new HttpError(400, "文档数据嵌套过深。");
-  if (Array.isArray(value)) return value.map(item => mapUrls(item, visit, depth + 1));
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
-    (key === "url" || key === "href") && typeof item === "string" ? visit(item) : mapUrls(item, visit, depth + 1),
-  ]));
-}
 
 export async function exportDocuments(id?: string): Promise<DocumentArchive> {
   if (id) documentId.parse(id);
@@ -41,22 +33,13 @@ export async function exportDocuments(id?: string): Promise<DocumentArchive> {
   if (documents.length > MAX_TRANSFER_DOCUMENTS) throw new HttpError(413, "单次最多导出 200 篇文档，请分篇导出。");
   const archive: DocumentArchive = {
     format: "leafdocs", version: 1, exportedAt: new Date().toISOString(),
-    documents: documents.map(doc => ({ ...doc, parentId: id ? null : doc.parentId, content: doc.content as unknown[] })), assets: [],
+    documents: documents.map(doc => ({
+      ...doc,
+      parentId: id ? null : doc.parentId,
+      content: mapUrls(doc.content, relativeAttachmentUrl) as unknown[],
+    })), assets: [],
   };
-  let bytes = Buffer.byteLength(JSON.stringify(archive));
-  const urls = new Set<string>();
-  for (const doc of archive.documents) mapUrls(doc.content, url => { if (uploadUrl.test(url)) urls.add(url); return url; });
-  for (const url of urls) {
-    if (bytes > MAX_TRANSFER_BYTES) throw new HttpError(413, "导出文件超过 25 MB，请分篇导出。");
-    let response: Response;
-    try { response = await serveUpload(uploadUrl.exec(url)![1]); }
-    catch { throw new HttpError(409, "文档引用的上传图片缺失或无法读取，请修复后重新导出。"); }
-    const data = Buffer.from(await response.arrayBuffer()).toString("base64");
-    const asset = { url, data };
-    bytes += Buffer.byteLength(JSON.stringify(asset)) + 1;
-    archive.assets.push(asset);
-  }
-  if (bytes > MAX_TRANSFER_BYTES || archive.assets.length > 500) throw new HttpError(413, "导出文件过大，请分篇导出。");
+  await includeArchiveAssets(archive);
   return archive;
 }
 
@@ -75,30 +58,10 @@ export async function importDocuments(input: unknown): Promise<ImportResult> {
       visited.add(parent); parent = entries.get(parent)!.parentId;
     }
   }
-  const assets = new Map<string, { data: Buffer; extension: string }>();
-  for (const asset of archive.assets) {
-    if (assets.has(asset.url)) throw new HttpError(400, "导入文件包含重复图片。");
-    const data = Buffer.from(asset.data, "base64");
-    if (!data.length || data.length > MAX_IMAGE_SIZE || data.toString("base64") !== asset.data) throw new HttpError(400, "图片编码或大小不正确。");
-    const extension = uploadUrl.exec(asset.url)![2];
-    if (imageType(data) !== extension) throw new HttpError(400, "图片内容与文件类型不匹配。");
-    assets.set(asset.url, { data, extension });
-  }
-  // Every local image must be portable; fail before creating any documents or files.
-  for (const doc of archive.documents) mapUrls(doc.content, url => {
-    if (uploadUrl.test(url) && !assets.has(url)) throw new HttpError(400, "导入文件缺少文档引用的图片，请使用包含图片的 JSON 导出文件。");
-    return url;
-  });
+  const assets = decodeArchiveAssets(archive);
   const createdFiles: string[] = [];
-  const imageUrls = new Map<string, string>();
   try {
-    if (assets.size) await mkdir(uploadDirectory, { recursive: true, mode: 0o700 });
-    for (const [url, asset] of assets) {
-      const filename = `${randomBytes(24).toString("hex")}.${asset.extension}`;
-      const target = path.join(uploadDirectory, filename);
-      await writeFile(target, asset.data, { flag: "wx", mode: 0o600 });
-      createdFiles.push(target); imageUrls.set(url, `/api/uploads/${filename}`);
-    }
+    const assetUrls = await stageArchiveAssets(assets, createdFiles);
     return await prisma.$transaction(async tx => {
       const existing = await tx.document.findMany({ select: { slug: true, publishedSlug: true } });
       const usedSlugs = new Set(existing.flatMap(doc => [doc.slug, ...(doc.publishedSlug ? [doc.publishedSlug] : [])]));
@@ -120,7 +83,7 @@ export async function importDocuments(input: unknown): Promise<ImportResult> {
         parentId: doc.parentId ? ids.get(doc.parentId)! : null,
         position: doc.parentId ? doc.position : rootPosition++,
         content: mapUrls(doc.content, url => {
-          if (imageUrls.has(url)) return imageUrls.get(url)!;
+          if (assetUrls.has(url)) return assetUrls.get(url)!;
           const link = /^\/docs\/([a-z0-9-]+)(#.*)?$/.exec(url);
           return link && slugs.has(link[1]) ? `/docs/${slugs.get(link[1])}${link[2] ?? ""}` : url;
         }) as Prisma.InputJsonValue,

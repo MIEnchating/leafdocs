@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/server/auth";
 import LoginForm from "@/components/admin/login-form";
-import "../admin/admin.css";
+import "../admin/controls.css";
+import "./login.css";
 
 export const metadata = { title: "登录工作台", robots: { index: false, follow: false } };
 

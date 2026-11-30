@@ -22,3 +22,22 @@ export function descendantIds<T extends { id: string }>(children: Map<string | n
   }
   return result;
 }
+
+export function documentTreeOrder<T extends { id: string; parentId: string | null; position: number }>(documents: T[]) {
+  const children = indexDocumentTree(documents);
+  const visited = new Set<string>();
+  const ordered: { document: T; depth: number }[] = [];
+
+  function append(branch: T[], depth: number) {
+    for (const document of branch) {
+      if (visited.has(document.id)) continue;
+      visited.add(document.id);
+      ordered.push({ document, depth });
+      append(children.get(document.id) ?? [], depth + 1);
+    }
+  }
+
+  append(children.get(null) ?? [], 0);
+  append(documents, 0);
+  return ordered;
+}

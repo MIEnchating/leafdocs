@@ -1,0 +1,95 @@
+.admin-workspace button, .admin-login button {
+  cursor: pointer;
+  font: inherit;
+}
+
+.admin-workspace button:disabled, .admin-login button:disabled {
+  cursor: default;
+  opacity: .5;
+}
+
+.admin-workspace :is(button, input, select), .admin-login :is(button, input) {
+  outline-offset: 3px;
+}
+
+.admin-workspace :is(button, input):focus-visible, .admin-login :is(button, input):focus-visible {
+  outline: 2px solid var(--link);
+}
+
+.admin-workspace select:focus-visible {
+  outline: 2px solid var(--muted);
+}
+
+.admin-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.admin-icon-button:hover {
+  background: var(--surface-soft);
+  color: var(--foreground);
+}
+
+.admin-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  height: 35px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--foreground);
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: transform var(--duration-ui) var(--ease-ui);
+}
+
+.admin-button:hover {
+  border-color: var(--link);
+  background: var(--accent-light);
+}
+
+.admin-button:active {
+  transform: scale(.98);
+}
+
+.admin-button-primary,
+.admin-button-primary:hover {
+  border-color: transparent;
+  background: var(--primary-fill);
+  color: var(--on-accent);
+}
+
+.admin-button-primary:hover {
+  filter: brightness(1.08);
+}
+
+.admin-spin {
+  animation: admin-spin 1s linear infinite;
+}
+
+@keyframes admin-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-workspace *, .admin-login * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

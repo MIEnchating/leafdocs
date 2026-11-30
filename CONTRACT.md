@@ -17,7 +17,7 @@ Types in src/lib/types.ts are shared contract. API routes:
 - POST /api/uploads FormData `file` => `{url}`; authenticated, same-origin, 5MB maximum PNG/JPEG/WebP/GIF signature validated; GET /api/uploads/[filename] serves safe image bytes. Local upload directory `.data/uploads`.
 - GET /api/search?q=... => `{id,title,slug,excerpt}[]` public, searches published title/plain content only, max 20.
 
-Server exports in src/lib/server/documents.ts: `getPublishedDocuments(): Promise<PublishedDocument[]>`, `getPublishedDocument(slug): Promise<PublishedDocument|null>`.
+Published reads live in src/lib/server/published-documents.ts. `getPublishedDocuments()` returns navigation metadata and `getPublishedDocument(slug)` returns the published snapshot, including content.
 Server exports in src/lib/server/auth.ts: `getSession(): Promise<{id:string,email:string}|null>`. Admin and login layouts can call directly.
 
 Server stores versioned BlockNote JSON, published snapshots, sessions hashed in database, passwords scrypt. PostgreSQL only. Prisma 6.19.3. Seed creates initial admin from ADMIN_EMAIL and ADMIN_PASSWORD (no committed real credentials), and ~5 useful Chinese New API onboarding docs, published; seed idempotent. prisma migrate deploy must work, include migration SQL.

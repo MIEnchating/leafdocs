@@ -100,7 +100,7 @@ test("workspace imports Markdown and exports the latest edited draft in both for
   await page.goto("/admin");
   await page.getByRole("button", { name: "导入与导出", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "导入与导出" });
-  await dialog.getByLabel("选择导入文件").setInputFiles({ name: `${prefix}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# ${prefix}\n\n这是 **加粗** 内容。\n\n- 列表项目\n\n\`\`\`js\nconsole.log('hello');\n\`\`\`\n`) });
+  await dialog.getByLabel("选择导入文件").setInputFiles({ name: `${prefix}.md`, mimeType: "text/markdown", buffer: Buffer.from(`# ${prefix}\n\n这是 **加粗** 内容。\n\n- 列表项目\n\n> [!TIP]\n> 先阅读 **入门指南**。\n\n\`\`\`js\nconsole.log('hello');\n\`\`\`\n`) });
   await expect(dialog.getByText("将导入 1 篇文档")).toBeVisible();
   await dialog.getByRole("button", { name: "导入为草稿" }).click();
   await expect(dialog).not.toBeVisible();
@@ -114,6 +114,7 @@ test("workspace imports Markdown and exports the latest edited draft in both for
   const archive = JSON.parse(Buffer.concat(jsonChunks).toString());
   expect(archive.documents[0].title).toBe(`${prefix} 最新修改 *版本*`);
   expect(archive.documents[0].content.some((block: { type: string }) => block.type === "codeBlock")).toBe(true);
+  expect(archive.documents[0].content).toEqual(expect.arrayContaining([expect.objectContaining({ type: "callout", props: { tone: "tip" } })]));
   await dialog.getByLabel("导出格式").selectOption("markdown");
   const [mdDownload] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "导出并下载" }).click()]);
   const mdStream = await mdDownload.createReadStream(); const mdChunks = [];
@@ -121,6 +122,7 @@ test("workspace imports Markdown and exports the latest edited draft in both for
   const markdown = Buffer.concat(mdChunks).toString();
   expect(markdown).toContain(`# ${prefix} 最新修改 \\*版本\\*`);
   expect(markdown).toContain("**加粗**");
+  expect(markdown).toContain("> [!TIP]\n> 先阅读 **入门指南**。");
   expect(markdown).toContain("console.log('hello');");
   await dialog.getByRole("button", { name: "导入文档", exact: true }).click();
   await dialog.getByLabel("选择导入文件").setInputFiles({ name: "round-trip.md", mimeType: "text/markdown", buffer: Buffer.from(markdown) });
@@ -128,4 +130,5 @@ test("workspace imports Markdown and exports the latest edited draft in both for
   await dialog.getByRole("button", { name: "导入为草稿" }).click();
   await expect(dialog).not.toBeVisible();
   await expect(page.getByLabel("文档标题")).toHaveValue(`${prefix} 最新修改 *版本*`);
+  await expect(page.locator('.editor-callout[data-tone="tip"]')).toContainText("入门指南");
 });

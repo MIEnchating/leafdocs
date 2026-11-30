@@ -87,20 +87,28 @@ test("site settings persist across public and admin pages, nested icon picker an
     await expect(dialog.getByRole("textbox", { name: "文档站名称" })).toBeEnabled();
     await dialog.getByRole("textbox", { name: "文档站名称" }).fill(title);
     await dialog.getByRole("button", { name: "站点图标", exact: true }).click();
-    await page.getByRole("button", { name: "提示", exact: true }).click();
+    await page.getByRole("button", { name: "云朵", exact: true }).click();
     await dialog.getByRole("button", { name: "保存设置" }).click();
     await expect(dialog).not.toBeVisible();
     await expect(page.locator(".admin-desktop-sidebar .admin-brand")).toHaveText(title);
     const saved = await (await context.request.get("/api/settings")).json();
-    expect(saved.icon).toBe("idea");
+    expect(saved.icon).toBe("cloud");
     expect((await context.request.patch("/api/settings", { headers: headers(), data: { title: "stale", icon: baseline.icon, description: baseline.description, version: baseline.version } })).status()).toBe(409);
     const anonymous = await playwright.request.newContext({ baseURL });
     expect((await anonymous.get("/api/settings")).status()).toBe(401);
     expect((await anonymous.patch("/api/settings", { headers: headers(), data: { title: "unauthorized", icon: "book", description: "", version: saved.version } })).status()).toBe(401);
+    const iconResponse = await anonymous.get("/site-icons/cloud.png");
+    expect(iconResponse.status()).toBe(200);
+    expect(iconResponse.headers()["content-type"]).toBe("image/png");
+    expect((await iconResponse.body()).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     await anonymous.dispose();
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(page).toHaveTitle(title);
+    const favicon = page.locator('link[rel="icon"]');
+    await expect(favicon).toHaveAttribute("href", "/site-icons/cloud.png");
+    await page.goto("/docs/first-request");
+    await expect(favicon).toHaveAttribute("href", "/site-icons/cloud.png");
     await page.goto("/admin");
     await page.getByRole("button", { name: "站点设置", exact: true }).click();
     await expect(dialog.getByRole("textbox", { name: "文档站名称" })).toBeEnabled();
@@ -214,4 +222,66 @@ test("save failures retain recovery controls while editing and publishing preser
     await expect(page.getByRole("button", { name: "已发布", exact: true })).toBeDisabled();
     await expect(page.locator(".bn-editor")).toHaveAttribute("data-instance-check", "original");
   } finally { await context.request.delete(`/api/documents/${doc.id}`, { headers: headers() }); }
+});
+
+test("edits made during an autosave are saved with the returned version", async ({ page, context }) => {
+  await login(context.request);
+  const doc = await create(context.request, `Concurrent autosave ${Date.now()}`);
+  let releaseFirstSave!: () => void;
+  const firstSave = new Promise<void>(resolve => { releaseFirstSave = resolve; });
+  const patches: { version: number; title: string }[] = [];
+
+  try {
+    await page.route(`**/api/documents/${doc.id}`, async route => {
+      if (route.request().method() === "PATCH") {
+        patches.push(route.request().postDataJSON());
+        if (patches.length === 1) await firstSave;
+      }
+      await route.continue();
+    });
+    await page.goto(`/admin/${doc.id}`);
+    const title = page.getByRole("textbox", { name: "文档标题" });
+    await title.fill("第一笔修改");
+    await expect.poll(() => patches.length).toBe(1);
+    await title.fill("保存期间的新修改");
+
+    releaseFirstSave();
+    await expect(page.locator(".admin-save-state")).toHaveAttribute("aria-label", "所有更改已保存");
+    expect(patches).toEqual([
+      { version: doc.version, title: "第一笔修改" },
+      { version: doc.version + 1, title: "保存期间的新修改" },
+    ]);
+    const saved = await (await context.request.get(`/api/documents/${doc.id}`)).json();
+    expect(saved).toMatchObject({ version: doc.version + 2, title: "保存期间的新修改" });
+  } finally {
+    releaseFirstSave();
+    await context.request.delete(`/api/documents/${doc.id}`, { headers: headers() });
+  }
+});
+
+test("concurrent saves respect versions without conflicting across drafts", async ({ request }) => {
+  await login(request);
+  const first = await create(request, "Concurrent save A");
+  const second = await create(request, "Concurrent save B");
+  const save = (id: string, version: number, title: string) => request.patch(`/api/documents/${id}`, {
+    headers: headers(), data: { version, title },
+  });
+
+  try {
+    const independent = await Promise.all([
+      save(first.id, first.version, "Saved A"),
+      save(second.id, second.version, "Saved B"),
+    ]);
+    expect(independent.map(reply => reply.status())).toEqual([200, 200]);
+    const competing = await Promise.all([
+      save(first.id, first.version + 1, "Competing edit 1"),
+      save(first.id, first.version + 1, "Competing edit 2"),
+    ]);
+    expect(competing.map(reply => reply.status()).sort()).toEqual([200, 409]);
+    const revisions = await (await request.get(`/api/documents/${first.id}/revisions`)).json();
+    expect(revisions.map((revision: { version: number }) => revision.version)).toEqual([3, 2, 1]);
+  } finally {
+    await request.delete(`/api/documents/${second.id}`, { headers: headers() });
+    await request.delete(`/api/documents/${first.id}`, { headers: headers() });
+  }
 });

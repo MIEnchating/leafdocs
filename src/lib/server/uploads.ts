@@ -1,13 +1,22 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
-import { HttpError, readBytes } from "./http";
+import { readFile } from "node:fs/promises";
+import { HttpError } from "./http";
+import { readUploadFile, storedUploadPath, writeStoredUpload } from "./upload-storage";
 
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
-export const uploadDirectory = path.resolve(process.cwd(), ".data/uploads");
-const mimeTypes: Record<string, string> = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const mimeTypes = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" } as const;
+export type ImageExtension = keyof typeof mimeTypes;
 
-export function imageType(bytes: Uint8Array): keyof typeof mimeTypes | null {
+const imageFilename = /^([a-f0-9]{48})\.(png|jpg|webp|gif)$/;
+const imageUrlPrefix = "/api/uploads/";
+
+export function parseImageUrl(url: string) {
+  if (!url.startsWith(imageUrlPrefix)) return null;
+  const filename = url.slice(imageUrlPrefix.length);
+  const match = imageFilename.exec(filename);
+  return match ? { filename, extension: match[2] as ImageExtension } : null;
+}
+
+export function imageType(bytes: Uint8Array): ImageExtension | null {
   const b = Buffer.from(bytes);
   if (b.length >= 24 && b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && b.subarray(12, 16).toString("ascii") === "IHDR") return "png";
   if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff && b[b.length - 2] === 0xff && b[b.length - 1] === 0xd9) return "jpg";
@@ -17,39 +26,37 @@ export function imageType(bytes: Uint8Array): keyof typeof mimeTypes | null {
 }
 
 export async function saveUpload(request: Request): Promise<string> {
-  const contentType = request.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("multipart/form-data;")) throw new HttpError(415, "请使用文件上传表单。");
-  const bytes = await readBytes(request, MAX_IMAGE_SIZE + 64 * 1024);
-  let form: FormData;
-  try {
-    form = await new Response(new Uint8Array(bytes), { headers: { "content-type": contentType } }).formData();
-  } catch {
-    throw new HttpError(400, "上传表单不正确。");
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) throw new HttpError(400, "请选择图片文件。");
-  if (!file.size || file.size > MAX_IMAGE_SIZE) throw new HttpError(413, "图片大小需在 5 MB 以内。");
+  const file = await readUploadFile(request, MAX_IMAGE_SIZE, "图片文件", "图片大小需在 5 MB 以内。");
   const image = new Uint8Array(await file.arrayBuffer());
   const extension = imageType(image);
   if (!extension) throw new HttpError(415, "仅支持 PNG、JPEG、WebP 和 GIF 图片。");
-  const filename = `${randomBytes(24).toString("hex")}.${extension}`;
-  await mkdir(uploadDirectory, { recursive: true, mode: 0o700 });
-  await writeFile(path.join(uploadDirectory, filename), image, { flag: "wx", mode: 0o600 });
-  return `/api/uploads/${filename}`;
+  const { url } = await writeImage(image, extension);
+  return url;
 }
 
-export async function serveUpload(filename: string): Promise<Response> {
-  const match = /^([a-f0-9]{48})\.(png|jpg|webp|gif)$/.exec(filename);
-  if (!match) throw new HttpError(404, "图片不存在。");
+export async function writeImage(bytes: Uint8Array, extension: ImageExtension) {
+  const { filename, target } = await writeStoredUpload(bytes, { extension });
+  return { url: imageUrlPrefix + filename, target };
+}
+
+export async function readImage(filename: string) {
+  const image = parseImageUrl(imageUrlPrefix + filename);
+  if (!image) throw new HttpError(404, "图片不存在。");
   let bytes: Buffer;
-  try { bytes = await readFile(path.join(uploadDirectory, filename)); }
-  catch (error) {
+  try {
+    bytes = await readFile(storedUploadPath(image.filename));
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new HttpError(404, "图片不存在。");
     throw error;
   }
-  if (imageType(bytes) !== match[2]) throw new HttpError(404, "图片不存在。");
+  if (imageType(bytes) !== image.extension) throw new HttpError(404, "图片不存在。");
+  return { bytes, mimeType: mimeTypes[image.extension] };
+}
+
+export async function serveUpload(filename: string): Promise<Response> {
+  const { bytes, mimeType } = await readImage(filename);
   return new Response(new Uint8Array(bytes), { headers: {
-    "Content-Type": mimeTypes[match[2]],
+    "Content-Type": mimeType,
     "Content-Length": String(bytes.length),
     "Content-Disposition": `inline; filename="${filename}"`,
     "X-Content-Type-Options": "nosniff",
