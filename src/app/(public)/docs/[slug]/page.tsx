@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays } from "@/components/icons";
-import { DocumentHeading } from "@/components/document-heading";
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { DocumentContent } from "@/components/document-content";
-import { CopyPageLink } from "@/components/copy-page-link";
 import { ReaderLayout } from "@/components/reader-layout";
 import { documentTreeOrder } from "@/lib/document-tree";
 import { documentOutline } from "@/lib/document-outline";
@@ -26,14 +24,10 @@ export default async function DocumentPage({ params }: Props) {
   const previous = entries[index - 1]?.document;
   const next = entries[index + 1]?.document;
   const headings = documentOutline(doc.content);
-  const header = (
-      <DocumentHeading title={doc.title} icon={doc.icon}>
-        <CalendarDays size={16} /><time dateTime={doc.publishedAt}>更新于 {new Date(doc.publishedAt).toLocaleDateString("zh-CN", { timeZone: "UTC", dateStyle: "long" })}</time>
-        <CopyPageLink />
-      </DocumentHeading>
-  );
+  const header = <header className="reader-header"><h1>{doc.title}</h1></header>;
   return <ReaderLayout key={doc.id} items={headings} header={header}>
       <DocumentContent content={doc.content} />
+      <time className="reader-updated" dateTime={doc.publishedAt}>更新于 {new Date(doc.publishedAt).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "long" })}</time>
       {(previous || next) && <nav className="article-pagination" aria-label="相邻文档">
         {previous && <Link href={`/docs/${previous.slug}`} className="pagination-previous" rel="prev"><span><ArrowLeft size={16} />上一篇</span><strong>{previous.title}</strong></Link>}
         {next && <Link href={`/docs/${next.slug}`} className="pagination-next" rel="next"><span>下一篇<ArrowRight size={16} /></span><strong>{next.title}</strong></Link>}

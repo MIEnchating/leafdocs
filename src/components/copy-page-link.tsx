@@ -23,7 +23,7 @@ export function CopyPageLink() {
   }
 
   return <span className="copy-page-link" ref={container}>
-    <button type="button" onClick={copy} aria-label="复制文档链接">
+    <button type="button" onClick={copy} aria-label="复制文档链接" data-status={status}>
       {status === "copied" ? <Check size={16} /> : <LinkIcon size={16} />}
       <span aria-live="polite">{status === "copied" ? "已复制" : status === "error" ? "复制失败" : "复制链接"}</span>
     </button>

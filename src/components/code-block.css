@@ -13,7 +13,8 @@
   --scroll-thumb: #c4c4c1;
   --scroll-thumb-hover: #91918e;
 }
-html[data-appearance="dark"] .code-block-modern {
+html[data-appearance="dark"] .code-block-modern,
+html:not([data-appearance]) .public-app .code-block-modern {
   --code-background: #1f1f1f;
   --code-label: #bcc6d2;
   --code-copy-color: #d5dce5;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DocumentHeading } from "@/lib/document-outline";
-import { ChevronDown, Menu } from "./icons";
+import { ChevronDown } from "./icons";
 
 export function ReaderLayout({ items, header, children }: {
   items: DocumentHeading[];
@@ -106,7 +106,6 @@ export function ReaderLayout({ items, header, children }: {
       {children}
     </article>
     {hasOutline && <nav ref={outline} className="reader-outline" aria-label="本页内容">
-      <div className="reader-outline-title"><Menu size={15} /> 本页内容</div>
       {links}
     </nav>}
   </div>;

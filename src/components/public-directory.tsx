@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { indexDocumentTree } from "@/lib/document-tree";
 import type { PublishedDocument } from "@/lib/types";
-import { BookOpen, ChevronDown, ChevronRight, LoaderCircle } from "./icons";
+import { BookOpen, ChevronDown, ChevronRight, Clock3, LoaderCircle } from "./icons";
 import { Brand } from "./brand";
 import { DocumentIcon } from "./document-icon";
 import { SurfaceDialog } from "./surface-dialog";
@@ -17,6 +17,7 @@ type Props = {
   sidebarHidden: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onHome: (section: "overview" | "recent") => void;
   onNavigate: (slug: string) => void;
   searchButton: ReactNode;
 };
@@ -26,10 +27,9 @@ function NavigationIcon({ icon }: { icon: string }) {
   return <span className="nav-doc-icon" data-navigation-pending={pending} role={pending ? "status" : undefined} aria-label={pending ? "正在打开文档" : undefined}>{pending ? <LoaderCircle size={17} className="navigation-spinner" /> : <DocumentIcon icon={icon} />}</span>;
 }
 
-function DocumentNavigationLink({ doc, pathname, depth, onNavigate }: {
+function DocumentNavigationLink({ doc, pathname, onNavigate }: {
   doc: NavigationDocument;
   pathname: string;
-  depth: number;
   onNavigate: (slug: string) => void;
 }) {
   const [prefetch, setPrefetch] = useState(false);
@@ -43,7 +43,7 @@ function DocumentNavigationLink({ doc, pathname, depth, onNavigate }: {
       onFocus={enablePrefetch}
       onNavigate={() => onNavigate(doc.slug)}
       className={`sidebar-link ${pathname === href ? "active" : ""}`}
-      style={{ paddingInlineStart: 8 + Math.min(depth, 5) * 10 }}
+      title={doc.title}
       aria-current={pathname === href ? "page" : undefined}
     >
       <NavigationIcon icon={doc.icon} /><span>{doc.title}</span>
@@ -51,10 +51,11 @@ function DocumentNavigationLink({ doc, pathname, depth, onNavigate }: {
   );
 }
 
-export function PublicDirectory({ documents, pathname, activeDocument, sidebarHidden, mobileOpen, onCloseMobile, onNavigate, searchButton }: Props) {
+export function PublicDirectory({ documents, pathname, activeDocument, sidebarHidden, mobileOpen, onCloseMobile, onHome, onNavigate, searchButton }: Props) {
   const treeIndex = useMemo(() => indexDocumentTree(documents), [documents]);
   const [collapsedBranches, setCollapsedBranches] = useState<Set<string>>(new Set());
-  const sidebarRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const activeAncestors = useMemo(() => {
     const parentById = new Map(documents.map(document => [document.id, document.parentId]));
     const ancestors = new Set<string>();
@@ -75,15 +76,20 @@ export function PublicDirectory({ documents, pathname, activeDocument, sidebarHi
   }, [activeAncestors]);
 
   useEffect(() => {
-    const sidebar = sidebarRef.current;
-    if (!sidebar?.clientHeight) return;
-    const selected = sidebar.querySelector('[aria-current="page"]');
+    const sidebar = mobileOpen ? drawerRef.current : sidebarRef.current;
+    if (!sidebar) return;
+    const selected = sidebar.querySelector('.document-nav [aria-current="page"]');
     if (!selected) return;
-    const bounds = sidebar.getBoundingClientRect();
-    const row = selected.getBoundingClientRect();
-    if (row.top < bounds.top + 8) sidebar.scrollBy({ top: row.top - bounds.top - 8, behavior: "instant" });
-    if (row.bottom > bounds.bottom - 8) sidebar.scrollBy({ top: row.bottom - bounds.bottom + 8, behavior: "instant" });
-  }, [pathname, sidebarHidden, collapsedBranches]);
+    const observer = new ResizeObserver(() => {
+      if (!sidebar.clientHeight) return;
+      const bounds = sidebar.getBoundingClientRect();
+      const row = selected.getBoundingClientRect();
+      if (row.top < bounds.top + 8) sidebar.scrollBy({ top: row.top - bounds.top - 8, behavior: "instant" });
+      else if (row.bottom > bounds.bottom - 8) sidebar.scrollBy({ top: row.bottom - bounds.bottom + 8, behavior: "instant" });
+    });
+    observer.observe(sidebar);
+    return () => observer.disconnect();
+  }, [pathname, mobileOpen, sidebarHidden, collapsedBranches]);
 
   function toggleBranch(id: string) {
     setCollapsedBranches(current => {
@@ -99,30 +105,41 @@ export function PublicDirectory({ documents, pathname, activeDocument, sidebarHi
       const expanded = !collapsedBranches.has(doc.id);
       return <div key={doc.id}>
         <div className="directory-row">
-          <DocumentNavigationLink doc={doc} pathname={pathname} depth={depth} onNavigate={slug => { onNavigate(slug); onCloseMobile(); }} />
+          <DocumentNavigationLink doc={doc} pathname={pathname} onNavigate={slug => { onNavigate(slug); onCloseMobile(); }} />
           {hasChildren && <button type="button" className="directory-toggle" aria-label={`${expanded ? "折叠" : "展开"} ${doc.title}的子文档`} aria-expanded={expanded} onClick={() => toggleBranch(doc.id)}>
             {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
           </button>}
         </div>
-        {hasChildren && expanded && tree(doc.id, depth + 1)}
+        {hasChildren && expanded && <div className={depth < 5 ? "directory-branch" : undefined}>{tree(doc.id, depth + 1)}</div>}
       </div>;
     });
   }
 
-  const directory = <>
-    <Link href="/" onNavigate={onCloseMobile} className={`sidebar-link overview-link ${pathname === "/" ? "active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}><BookOpen size={18} weight="regular" /><span>文档概览</span></Link>
+  const directory = documents.length > 0 && <>
     <div className="sidebar-section-label">文档目录</div>
     <nav className="document-nav" aria-label="文档目录">{tree()}</nav>
   </>;
+  const shortcuts = <nav className="directory-shortcuts" aria-label="快捷导航">
+    <Link href="/" scroll={false} onNavigate={() => onHome("overview")} className={`sidebar-link overview-link ${pathname === "/" ? "active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}>
+      <BookOpen size={17} weight="regular" /><span>文档概览</span>
+    </Link>
+    {documents.length > 0 && <Link href="/#recent-updates" scroll={false} onNavigate={() => onHome("recent")} className="sidebar-link">
+      <Clock3 size={17} weight="regular" /><span>最近更新</span>
+    </Link>}
+  </nav>;
 
   return <>
-    <aside ref={sidebarRef} className="public-sidebar" id="public-directory" aria-label="文档导航" inert={sidebarHidden}>{directory}</aside>
+    <aside className="public-sidebar" id="public-directory" aria-label="文档导航" inert={sidebarHidden}>
+      <div ref={sidebarRef} className="directory-scroll">{directory}</div>
+      {shortcuts}
+    </aside>
     <SurfaceDialog open={mobileOpen} onClose={onCloseMobile} label="浏览文档目录" className="mobile-nav-dialog">
       <div className="mobile-nav-heading">
-        <Brand />
+        <Brand onNavigate={() => onHome("overview")} />
         <button className="icon-button" aria-label="关闭文档目录" onClick={onCloseMobile}><span className="menu-glyph is-open" aria-hidden="true"><i /><i /></span></button>
       </div>
-      <div className="mobile-nav-content">{searchButton}{directory}</div>
+      {searchButton}
+      <div className="mobile-nav-content" ref={drawerRef}>{directory}{shortcuts}</div>
       <Link className="mobile-nav-workspace" href="/admin" onClick={onCloseMobile}>进入文档工作台</Link>
     </SurfaceDialog>
   </>;

@@ -2,29 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type MouseEventHandler } from "react";
-import { ArrowUpRight, ChevronRight, PanelLeftClose, Search } from "@/components/icons";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { PanelLeftClose, Search } from "@/components/icons";
+import { CopyPageLink } from "./copy-page-link";
 import { Brand } from "./brand";
 import { AppearancePicker } from "./appearance-picker";
 import { ReaderLoading } from "./reader-loading";
 import { PublicDirectory, type NavigationDocument } from "./public-directory";
 import { PublicSearchDialog } from "./public-search-dialog";
 import { MotionRegion } from "./ui/motion-region";
-
-type SearchTrigger = { shortcut: string; open: MouseEventHandler<HTMLButtonElement> };
-const SearchTriggerContext = createContext<SearchTrigger | null>(null);
-
-export function PublicSearchButton({ className = "" }: { className?: string }) {
-  const search = useContext(SearchTriggerContext);
-  return (
-    <button
-      type="button" className={`search-trigger ${className}`}
-      aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={search?.open}
-    >
-      <Search size={17} /><span>搜索文档…</span><kbd>{search?.shortcut ?? "Ctrl K"}</kbd>
-    </button>
-  );
-}
 
 export function PublicShell({ documents, children }: { documents: NavigationDocument[]; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -36,7 +22,6 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
   const [searchOpen, setSearchOpen] = useState(false);
   const [keyboardSearch, setKeyboardSearch] = useState(false);
   const [searchShortcut, setSearchShortcut] = useState("Ctrl K");
-  const previousPath = useRef(pathname);
   const mainPath = useRef(pathname);
   const mainRef = useRef<HTMLElement>(null);
   const searchDestination = useRef<string | null>(null);
@@ -46,6 +31,12 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     if (!main) return;
     const changed = mainPath.current !== pathname;
     mainPath.current = pathname;
+    if (changed) {
+      // Clear the old page's overlays before the new page accepts shortcuts.
+      setPendingPath(null);
+      setMobileOpen(false);
+      setSearchOpen(false);
+    }
     const hash = window.location.hash.slice(1);
     let target: HTMLElement | null = null;
     try { target = hash ? document.getElementById(decodeURIComponent(hash)) : null; } catch { /* Ignore malformed fragment identifiers. */ }
@@ -57,12 +48,6 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     }
   }, [pathname]);
 
-  useEffect(() => {
-    if (previousPath.current === pathname) return;
-    previousPath.current = pathname;
-    setPendingPath(null);
-    setMobileOpen(false); setSearchOpen(false);
-  }, [pathname]);
   useEffect(() => {
     if (!pendingPath) return;
     const timer = setTimeout(() => {
@@ -96,6 +81,13 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     setMobileOpen(false);
     setSearchOpen(true);
   }
+  function navigateHome(section: "overview" | "recent") {
+    setMobileOpen(false);
+    // Repeated visits to the same URL don't trigger the pathname effect.
+    if (pathname !== "/") return;
+    if (section === "recent") document.getElementById("recent-updates")?.scrollIntoView({ behavior: "instant" });
+    else mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }
   function prepareDocumentNavigation(slug: string) {
     const target = `/docs/${slug}`;
     if (pathname !== target) setPendingPath(target);
@@ -105,30 +97,63 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     if (target !== pathname) searchDestination.current = target;
     prepareDocumentNavigation(slug);
   }
-  const searchButton = <PublicSearchButton />;
+  const searchButton = (
+    <button
+      type="button" className="search-trigger" title={`搜索文档 (${searchShortcut})`}
+      aria-label="搜索文档…" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={openSearch}
+    >
+      <Search size={17} weight="regular" /><span>搜索文档…</span><kbd>{searchShortcut}</kbd>
+    </button>
+  );
+  const busy = pendingPath !== null && pendingPath !== pathname;
 
-  return <SearchTriggerContext.Provider value={{ shortcut: searchShortcut, open: openSearch }}>
-    <div className="public-app" data-home={pathname === "/" || undefined} data-sidebar-hidden={sidebarHidden}><a className="skip-link" href="#main-content">跳转到正文</a>
-    <header className="site-header"><div className="header-brand">
-      <button className="icon-button desktop-directory-toggle" aria-label={sidebarHidden ? "展开文档目录" : "收起文档目录"} aria-expanded={!sidebarHidden} aria-controls="public-directory" onClick={() => setSidebarHidden(value => !value)}><PanelLeftClose size={21} /></button>
-      <button className="icon-button mobile-menu" aria-label="打开文档目录" aria-expanded={mobileOpen} aria-haspopup="dialog" onClick={() => setMobileOpen(true)}><span className={`menu-glyph ${mobileOpen ? "is-open" : ""}`} aria-hidden="true"><i /><i /></span></button>
-      <Brand />
-      {activeDocument && <div className="header-document" title={activeDocument.title}>
-        <ChevronRight size={13} />
-        {parent && <><Link href={`/docs/${parent.slug}`}>{parent.title}</Link><ChevronRight size={13} /></>}
-        <span>{activeDocument.title}</span>
-      </div>}
+  return (
+    <div className="public-app" data-sidebar-hidden={sidebarHidden}>
+      <a className="skip-link" href="#main-content">跳转到正文</a>
+      <header className="site-header">
+        <div className="header-brand">
+          <Brand onNavigate={() => navigateHome("overview")} />
+          {searchButton}
+        </div>
+        <div className="header-document">
+          <button
+            type="button" className="icon-button desktop-directory-toggle"
+            aria-label={sidebarHidden ? "展开文档目录" : "收起文档目录"}
+            title={sidebarHidden ? "展开文档目录" : "收起文档目录"}
+            aria-expanded={!sidebarHidden} aria-controls="public-directory"
+            onClick={() => setSidebarHidden(value => !value)}
+          >
+            <PanelLeftClose size={18} weight="regular" />
+          </button>
+          <nav aria-label="面包屑">
+            {activeDocument ? <>
+              {parent ? <Link href={`/docs/${parent.slug}`}>{parent.title}</Link> : <Link href="/">首页</Link>}
+              <span aria-hidden="true">/</span>
+              <span aria-current="page" title={activeDocument.title}>{activeDocument.title}</span>
+            </> : pathname === "/" ? <span aria-current="page">首页</span> : <Link href="/">首页</Link>}
+          </nav>
+        </div>
+        <div className="header-actions">
+          <AppearancePicker />
+          {activeDocument && <CopyPageLink key={activeDocument.id} />}
+          <Link href="/admin" className="header-manage">工作台</Link>
+          <button
+            type="button" className="icon-button mobile-menu" aria-label="打开文档目录"
+            aria-expanded={mobileOpen} aria-haspopup="dialog" onClick={() => setMobileOpen(true)}
+          >
+            <span className="menu-glyph" aria-hidden="true"><i /><i /></span>
+          </button>
+        </div>
+      </header>
+      <PublicDirectory
+        documents={documents} pathname={pathname} activeDocument={activeDocument}
+        sidebarHidden={sidebarHidden} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)}
+        onNavigate={prepareDocumentNavigation} onHome={navigateHome} searchButton={searchButton}
+      />
+      <main ref={mainRef} className="public-main" id="main-content" tabIndex={-1} aria-busy={busy}>
+        <MotionRegion motionKey={pathname}>{busy ? <ReaderLoading /> : children}</MotionRegion>
+      </main>
+      <PublicSearchDialog open={searchOpen} instant={keyboardSearch} onClose={() => setSearchOpen(false)} onNavigate={openSearchResult} />
     </div>
-      <div className="header-actions">
-        <PublicSearchButton className="header-search" />
-        <button className="icon-button mobile-search" aria-label="搜索文档" aria-haspopup="dialog" onClick={openSearch}><Search size={19} /></button>
-        <AppearancePicker showLabel />
-        <Link href="/admin" className="header-manage">工作台<ArrowUpRight size={13} /></Link>
-      </div>
-    </header>
-    <PublicDirectory documents={documents} pathname={pathname} activeDocument={activeDocument} sidebarHidden={sidebarHidden} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)} onNavigate={prepareDocumentNavigation} searchButton={searchButton} />
-    <main ref={mainRef} className="public-main" id="main-content" tabIndex={-1} aria-busy={pendingPath !== null && pendingPath !== pathname}><MotionRegion motionKey={pathname}>{pendingPath !== null && pendingPath !== pathname ? <ReaderLoading /> : children}</MotionRegion></main>
-    <PublicSearchDialog open={searchOpen} instant={keyboardSearch} onClose={() => setSearchOpen(false)} onNavigate={openSearchResult} />
-    </div>
-  </SearchTriggerContext.Provider>;
+  );
 }

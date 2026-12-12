@@ -12,9 +12,13 @@ test("reader navigation responds while the destination is still loading", async 
     await page.locator(".public-sidebar a[href='/docs/channels']").click();
     await expect(page.getByRole("status", { name: "正在打开文档" })).toBeVisible();
     await expect(page.locator(".reader-article")).toBeVisible();
+    const placeholder = await page.locator(".reader-loading .reader-article").boundingBox();
     release();
     await expect(page).toHaveURL(/\/docs\/channels$/);
     await expect(page.getByRole("status", { name: "正在打开文档" })).toHaveCount(0);
+    const article = await page.locator(".reader-article").boundingBox();
+    expect(article!.x).toBeCloseTo(placeholder!.x);
+    expect(article!.width).toBeCloseTo(placeholder!.width);
   } finally { release(); }
 });
 

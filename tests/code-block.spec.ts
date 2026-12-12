@@ -5,6 +5,7 @@ test("code remains readable when JavaScript is disabled", async ({ browser, base
   const page = await context.newPage();
   await page.goto(`${baseURL}/docs/first-request`);
   await expect(page.locator(".code-plain").first()).toContainText("curl");
+  await expect(page.locator(".code-scroll-area").first()).toHaveCSS("background-color", "rgb(31, 31, 31)");
   await context.close();
 });
 

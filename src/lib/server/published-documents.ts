@@ -26,6 +26,19 @@ export const getPublishedDocument = cache(async (slug: string): Promise<Publishe
   return doc ? published(doc) : null;
 });
 
+// Only the home page needs excerpts. Keep full article bodies out of the navigation query.
+export async function getPublishedExcerpts() {
+  const rows = await prisma.$queryRaw<{ id: string; excerpt: string }[]>`
+    SELECT "id", left("publishedText", 180) AS excerpt
+    FROM "Document"
+    WHERE "publishedAt" IS NOT NULL
+  `;
+  return new Map(rows.map(({ id, excerpt }) => {
+    const sentence = excerpt.match(/^.{16,}?(?:[。！？]|[.!?](?=\s|$))/u);
+    return [id, sentence?.[0] ?? excerpt];
+  }));
+}
+
 export async function searchPublishedDocuments(query: string) {
   const q = query.trim().slice(0, 120);
   if (!q) return [];

@@ -3,11 +3,7 @@ export function ReaderLoading() {
     <div className="reader-layout reader-loading" role="region" aria-label="正在打开文档" aria-busy="true">
       <article className="reader-article" aria-hidden="true">
         <div className="reader-loading-header">
-          <div className="article-title">
-            <span className="reader-skeleton reader-skeleton-icon" />
-            <span className="reader-skeleton reader-skeleton-title" />
-          </div>
-          <span className="reader-skeleton reader-skeleton-meta" />
+          <span className="reader-skeleton reader-skeleton-title" />
         </div>
         <div className="reader-loading-content">
           <span className="reader-skeleton reader-skeleton-line" />
