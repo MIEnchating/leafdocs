@@ -20,7 +20,8 @@ import {
   Cloud as CloudGlyph,
   SignOut as LogOutGlyph,
   List as MenuGlyph,
-  LinkSimple as LinkSimpleGlyph,
+  Rows as RowsGlyph,
+  SquaresFour as SquaresFourGlyph,
   SidebarSimple as PanelLeftCloseGlyph,
   Plus as PlusGlyph,
   MagnifyingGlass as SearchGlyph,
@@ -70,7 +71,8 @@ export function LoaderCircle(props: IconProps) { return <LoaderCircleGlyph weigh
 export function Cloud(props: IconProps) { return <CloudGlyph weight="light" aria-hidden="true" {...props} />; }
 export function LogOut(props: IconProps) { return <LogOutGlyph weight="light" aria-hidden="true" {...props} />; }
 export function Menu(props: IconProps) { return <MenuGlyph weight="light" aria-hidden="true" {...props} />; }
-export function LinkIcon(props: IconProps) { return <LinkSimpleGlyph weight="light" aria-hidden="true" {...props} />; }
+export function Rows(props: IconProps) { return <RowsGlyph weight="regular" aria-hidden="true" {...props} />; }
+export function SquaresFour(props: IconProps) { return <SquaresFourGlyph weight="regular" aria-hidden="true" {...props} />; }
 export function PanelLeftClose(props: IconProps) { return <PanelLeftCloseGlyph weight="light" aria-hidden="true" {...props} />; }
 export function Plus(props: IconProps) { return <PlusGlyph weight="light" aria-hidden="true" {...props} />; }
 export function Search(props: IconProps) { return <SearchGlyph weight="light" aria-hidden="true" {...props} />; }

@@ -11,7 +11,7 @@
 .ui-icon-picker-trigger,.ui-icon-choice { border:1px solid var(--border); background:var(--surface-soft); color:var(--nav-text); border-radius:8px; width:42px; height:42px; display:inline-grid; place-items:center; flex-shrink:0; }
 .ui-icon-picker-trigger:hover,.ui-icon-choice:hover,.ui-icon-choice[aria-pressed="true"] { background:var(--accent-light); color:var(--foreground); }
 .ui-icon-choice[aria-pressed="true"] { box-shadow:inset 0 0 0 2px var(--accent); }
-.ui-icon-grid { display:grid; grid-template-columns:repeat(4,42px); gap:6px; padding:6px; }
+.ui-icon-grid { display:grid; grid-template-columns:repeat(5,42px); gap:6px; padding:6px; }
 .ui-popover-heading { font-size:12px; padding:6px; color:var(--muted); }
 .ui-confirm-dialog { width:min(440px,calc(100vw - 32px)); }
 .ui-confirm-dialog .dialog-core { padding:24px; }
@@ -23,3 +23,15 @@
 .ui-button-danger { background:var(--danger); color:var(--paper); border-color:transparent; }
 @keyframes ui-open { from { opacity:0; transform:translateY(-3px); } to { opacity:1; transform:translateY(0); } }
 @media(prefers-reduced-motion:reduce) { .ui-menu,.ui-popover { animation:none; } }
+
+.ui-color-grid { display: grid; grid-template-columns: repeat(8, 30px); justify-content: center; padding: 0 0 8px; }
+.ui-color-grid button { display: grid; height: 34px; place-items: center; border-radius: 6px; color: var(--muted); }
+.ui-color-grid button:hover { background: var(--hover); }
+.ui-color-grid span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: currentColor; }
+.ui-color-grid button[aria-pressed="true"] span { outline: 1px solid currentColor; outline-offset: 2px; }
+.ui-color-grid svg { color: var(--paper); }
+.ui-color-grid button:first-child span { background: var(--surface-soft); border: 1px solid var(--divider-strong); }
+.ui-color-grid button:first-child svg { color: var(--foreground); }
+.ui-picker-footer { display: flex; justify-content: flex-end; padding: 6px 5px 2px; border-top: 1px solid var(--border); }
+.ui-picker-footer button { padding: 4px 12px; border-radius: 6px; color: var(--link); font-size: 13px; font-weight: 550; }
+.ui-picker-footer button:hover { background: var(--accent-light); }

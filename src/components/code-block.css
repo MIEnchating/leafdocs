@@ -65,6 +65,8 @@ html:not([data-appearance]) .public-app .code-block-modern {
 }
 
 .code-scroll-area {
+  /* A fractional width can make Chromium consume a vertical wheel tick at the right edge. */
+  width: round(down, 100%, 1px);
   max-width: 100%;
   background: var(--code-background);
   --rs-line-numbers-width: 2ch;

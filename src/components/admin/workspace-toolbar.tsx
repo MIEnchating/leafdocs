@@ -1,7 +1,9 @@
+import { CornersIn, CornersOut } from "@phosphor-icons/react/dist/ssr";
+import { Button } from "@/components/ui/button";
 import { AppearancePicker } from "@/components/appearance-picker";
-import { Check, CheckCheck, ChevronRight, CircleAlert, Clock3, Ellipsis, Eye, FileText, History, LoaderCircle, Menu, Plus, Send, Settings2, Trash2, Undo2 } from "@/components/icons";
+import { Check, CheckCheck, ChevronRight, CircleAlert, Clock3, Ellipsis, Eye, LoaderCircle, Menu, PanelLeftClose, Plus, Send, Trash2, Undo2 } from "@/components/icons";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import type { DocumentDetail } from "@/lib/types";
+import type { DocumentDetail, DocumentSummary } from "@/lib/types";
 import type { SaveStatus } from "./use-document-draft";
 
 type Props = {
@@ -15,12 +17,15 @@ type Props = {
   loadFailed: boolean;
   moreOpen: boolean;
   setMoreOpen: (open: boolean) => void;
+  focusMode: boolean;
+  onToggleFocus: () => void;
+  sidebarHidden: boolean;
+  onToggleSidebar: () => void;
   onOpenNavigation: () => void;
   openPreview: () => Promise<void>;
   publish: () => Promise<void>;
-  onToggleSettings: () => void;
-  openHistory: () => Promise<void>;
-  onTransfer: () => void;
+  parent?: DocumentSummary;
+  navigate: (path: string) => void;
   onCreateChild: () => void;
   unpublish: () => Promise<void>;
   removeDocument: () => Promise<void>;
@@ -36,26 +41,36 @@ const saveLabels: Record<SaveStatus, string> = {
 
 export function WorkspaceToolbar({
   document, status, publishedClean, uploading, action, loading, navigating,
-  loadFailed, moreOpen, setMoreOpen, onOpenNavigation, openPreview, publish,
-  onToggleSettings, openHistory, onTransfer, onCreateChild, unpublish, removeDocument,
+  loadFailed, moreOpen, setMoreOpen, sidebarHidden, onToggleSidebar, onOpenNavigation, openPreview, publish,
+  focusMode, onToggleFocus, parent, navigate, onCreateChild, unpublish, removeDocument,
 }: Props) {
-  const saveLabel = loading || navigating ? "正在打开文档…" : uploading ? "正在上传文件…" : saveLabels[status];
+  const saveLabel = loadFailed ? "打开失败" : loading || navigating ? "正在打开文档…" : uploading ? "正在上传文件…" : saveLabels[status];
   const publishLabel = publishedClean ? "已发布" : document?.publishedAt ? "发布更新" : "发布";
   const disabled = !document || action || loading || loadFailed;
+  const sidebarLabel = sidebarHidden ? "展开侧边栏" : "收起侧边栏";
   return (
     <header className="admin-toolbar">
-      <div className="admin-breadcrumb"><button className="admin-icon-button mobile-only" aria-label="打开文档导航" onClick={onOpenNavigation}><Menu size={20} /></button><span className="breadcrumb-workspace">工作台</span><ChevronRight className="breadcrumb-workspace" size={13} /><span>{document?.title || "文档"}</span></div>
+      <div className="admin-breadcrumb">
+        <button className="admin-icon-button focus-mode" onClick={onToggleFocus} aria-pressed={focusMode}
+          title={focusMode ? "退出专注写作 (Esc)" : "专注写作"} aria-label={focusMode ? "退出专注写作" : "专注写作"}>
+          {focusMode ? <CornersIn size={18} /> : <CornersOut size={18} />}
+        </button>
+        {focusMode ? <span>专注写作</span> : <>
+        <button className="admin-icon-button desktop-toggle" aria-expanded={!sidebarHidden} aria-label={sidebarLabel} title={sidebarLabel} onClick={onToggleSidebar}><PanelLeftClose size={19} /></button>
+        <button className="admin-icon-button mobile-only" aria-label="打开文档导航" onClick={onOpenNavigation}><Menu size={20} /></button>
+        <span className="breadcrumb-workspace">工作台</span><ChevronRight className="breadcrumb-workspace" size={13} />
+        {parent ? <button className="breadcrumb-parent" title={`返回上级文档 · ${parent.title}`} disabled={action} onClick={() => navigate(`/admin/${parent.id}`)}>{parent.title}</button>
+          : <span>文档目录</span>}
+        </>}
+      </div>
       <div className="admin-toolbar-actions">
-        <span className={`admin-save-state is-${status}`} role="status" aria-label={saveLabel} title={saveLabel}>{loading || navigating || uploading || status === "saving" ? <LoaderCircle size={14} className="admin-spin" /> : status === "error" || status === "conflict" ? <CircleAlert size={14} /> : status === "dirty" ? <Clock3 size={14} /> : <CheckCheck size={15} />}<span>{saveLabel}</span></span>
-        <button className="admin-button admin-preview-button" aria-label="预览" disabled={disabled || uploading} onClick={() => void openPreview()}><Eye size={15} /><span>预览</span></button>
-        <button className="admin-button admin-button-primary" data-published={publishedClean || undefined} aria-label={publishLabel} disabled={disabled || uploading || publishedClean} onClick={() => void publish()}>{action ? <LoaderCircle className="admin-spin" size={14} /> : publishedClean ? <Check size={14} /> : <Send size={14} />}<span>{publishLabel}</span></button>
+        <span className={`admin-save-state is-${loadFailed ? "error" : status}`} role="status" aria-label={saveLabel} title={saveLabel}>{loading || navigating || uploading || status === "saving" ? <LoaderCircle size={14} className="admin-spin" /> : loadFailed || status === "error" || status === "conflict" ? <CircleAlert size={14} /> : status === "dirty" ? <Clock3 size={14} /> : <CheckCheck size={15} />}<span>{saveLabel}</span></span>
+        <Button variant="ghost" size="sm" className="admin-preview-button" aria-label="预览" disabled={disabled || uploading} onClick={() => void openPreview()}><Eye size={15} /><span>预览</span></Button>
+        <Button size="sm" className="admin-publish-button shadow-xs" data-published={publishedClean || undefined} aria-label={publishLabel} disabled={disabled || uploading || publishedClean} onClick={() => void publish()}>{action ? <LoaderCircle className="admin-spin" size={14} /> : publishedClean ? <Check size={14} /> : <Send size={14} />}<span>{publishLabel}</span></Button>
         <AppearancePicker />
         <DropdownMenu label="文档操作" open={moreOpen} onOpenChange={setMoreOpen}
           trigger={<button className="admin-icon-button" aria-label="更多文档操作" title="更多文档操作" disabled={disabled}><Ellipsis size={20} /></button>}
           items={[
-            { id: "settings", label: "页面设置", icon: <Settings2 size={16} />, onSelect: onToggleSettings },
-            { id: "history", label: "历史版本", icon: <History size={16} />, onSelect: () => void openHistory() },
-            { id: "transfer", label: "导入与导出", icon: <FileText size={16} />, onSelect: onTransfer },
             { id: "create", label: "新建子文档", icon: <Plus size={16} />, onSelect: onCreateChild },
             ...(document?.publishedAt ? [{ id: "unpublish", label: "撤下发布", icon: <Undo2 size={16} />, onSelect: () => void unpublish() }] : []),
             { id: "delete", label: "删除文档", icon: <Trash2 size={16} />, danger: true, onSelect: () => void removeDocument() },

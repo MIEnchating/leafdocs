@@ -1,72 +1,49 @@
-import Link from "next/link";
-import { ArrowUpRight, FileText } from "@/components/icons";
-import { DocumentIcon } from "@/components/document-icon";
+import { documentOutline } from "@/lib/document-outline";
 import { documentTreeOrder } from "@/lib/document-tree";
-import { getPublishedDocuments, getPublishedExcerpts } from "@/lib/server/published-documents";
+import { LibraryBrowser, type LibraryEntry } from "@/components/library-browser";
+import { getPublishedDocument, getPublishedDocuments, getPublishedExcerpts } from "@/lib/server/published-documents";
 import { getSiteSettings } from "@/lib/server/site-settings";
-
-const shortDate = new Intl.DateTimeFormat("zh-CN", { month: "long", day: "numeric", timeZone: "Asia/Shanghai" });
-const fullDate = new Intl.DateTimeFormat("zh-CN", { dateStyle: "long", timeZone: "Asia/Shanghai" });
 
 export default async function HomePage() {
   const [documents, excerpts, site] = await Promise.all([getPublishedDocuments(), getPublishedExcerpts(), getSiteSettings()]);
   const entries = documentTreeOrder(documents);
-  const recent = [...documents].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3);
+  // Only the opening guide needs deep links. Other rows use the short published excerpts.
+  const guide = entries.length ? await getPublishedDocument(entries[0].document.slug) : null;
+  const sections = guide ? documentOutline(guide.content).filter(item => !item.depth).slice(0, 4) : [];
+  const documentsById = new Map(documents.map(document => [document.id, document]));
+  const categoryById = new Map<string, { id: string; title: string }>();
+  const libraryEntries: LibraryEntry[] = entries.map(({ document }) => {
+    let root = document;
+    const seen = new Set([root.id]);
+    while (root.parentId && documentsById.has(root.parentId) && !seen.has(root.parentId)) {
+      seen.add(root.parentId);
+      root = documentsById.get(root.parentId)!;
+    }
+    categoryById.set(root.id, { id: root.id, title: root.title });
+    return {
+      id: document.id,
+      title: document.title,
+      slug: document.slug,
+      icon: document.icon,
+      publishedAt: document.publishedAt,
+      excerpt: excerpts.get(document.id) ?? "",
+      categoryId: root.id,
+    };
+  });
+  const categoryCounts = new Map<string, number>();
+  for (const entry of libraryEntries) categoryCounts.set(entry.categoryId, (categoryCounts.get(entry.categoryId) ?? 0) + 1);
+  const categories = [...categoryById.values()].map(category => ({ ...category, count: categoryCounts.get(category.id) ?? 0 }));
 
   return (
     <div className="home-page">
       <header className="library-header">
-        <h1>{site.title}</h1>
-        {site.description && <p>{site.description}</p>}
+        <div className="library-intro">
+          <h1>{site.title}</h1>
+          {site.description && <p>{site.description}</p>}
+        </div>
+        <div className="ink-landscape" aria-hidden="true" />
       </header>
-      <div className="library-body">
-        <section className="library-section" aria-labelledby="guides-heading">
-          <h2 id="guides-heading">全部文档</h2>
-          {entries.length ? (
-            <ul className="library-list">
-              {entries.map(({ document }) => (
-                <li key={document.id}>
-                  <Link href={`/docs/${document.slug}`} className="library-document" aria-label={document.title} title={document.title}>
-                    <span className="library-document-icon" aria-hidden="true">
-                      <DocumentIcon icon={document.icon} size={21} weight="bold" />
-                      <ArrowUpRight size={17} weight="regular" />
-                    </span>
-                    <span className="library-document-copy">
-                      <span className="library-document-title">{document.title}</span>
-                      <span className="library-document-excerpt">
-                        {excerpts.get(document.id) || `更新于 ${fullDate.format(new Date(document.publishedAt))}`}
-                      </span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="empty-docs">
-              <FileText size={22} /><p>暂无已发布文档</p>
-              <Link className="text-link" href="/admin">进入工作台</Link>
-            </div>
-          )}
-        </section>
-        {recent.length > 0 && (
-          <section className="library-recent" id="recent-updates" aria-labelledby="recent-heading">
-            <h2 id="recent-heading">最近更新</h2>
-            <ul>
-              {recent.map(document => (
-                <li key={document.id}>
-                  <Link href={`/docs/${document.slug}`}>
-                    <span className="library-recent-icon" aria-hidden="true"><DocumentIcon icon={document.icon} size={17} /></span>
-                    <strong>{document.title}</strong>
-                    <time dateTime={document.publishedAt} title={fullDate.format(new Date(document.publishedAt))}>
-                      {shortDate.format(new Date(document.publishedAt))}
-                    </time>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+      <LibraryBrowser entries={libraryEntries} categories={categories} sections={sections} />
     </div>
   );
 }

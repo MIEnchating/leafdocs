@@ -8,7 +8,7 @@
 .admin-login button {
   transition: var(--motion-colors), opacity var(--duration-ui) var(--ease-ui), transform var(--duration-ui) var(--ease-ui), box-shadow var(--duration-ui) var(--ease-ui);
 }
-:is(.button,.icon-button,.search-trigger,.theme-trigger,.theme-option,.header-manage,.directory-toggle,.sidebar-link,.library-document,.article-pagination > a,.ui-button,.ui-icon-picker-trigger,.ui-icon-choice):active:not(:disabled),
+:is(.button,.icon-button,.search-trigger,.theme-trigger,.theme-option,.header-manage,.directory-toggle,.ui-button,.ui-icon-picker-trigger,.ui-icon-choice):active:not(:disabled),
 .admin-workspace :is(.admin-button,.admin-icon-button,.tree-document,.tree-toggle,.tree-add,.editor-submeta button,.admin-sidebar-bottom button):active:not(:disabled) { transform:scale(.97); }
 :is(.site-header,.dialog-core,.admin-workspace,.admin-sidebar,.admin-main,.admin-toolbar,.editor-settings,.code-block) {
   transition-property:background-color,color,border-color;

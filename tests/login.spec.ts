@@ -64,3 +64,19 @@ test("old login URLs lose credential query parameters before rendering", async (
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByLabel("邮箱地址")).toHaveValue("");
 });
+
+test("password visibility preserves input and the compact login fits small screens", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.goto("/login?error=sign-in-failed");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("form").getByRole("alert")).toBeVisible();
+  const password = page.getByLabel("密码", { exact: true });
+  await password.fill("sample value");
+  await expect(page.locator("form").getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "显示密码" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "隐藏密码" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await expect(password).toHaveValue("sample value");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});

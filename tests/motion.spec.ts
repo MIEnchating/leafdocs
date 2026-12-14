@@ -17,7 +17,7 @@ test("reading transitions preserve content and stop when reduced motion is enabl
       return result;
     };
   });
-  await page.goto("/");
+  await page.goto("/docs/getting-started");
   const region = page.locator("[data-motion-region]");
   await expect(page.getByRole("button", { name: "切换主题" })).toBeEnabled();
   await expect(region).not.toHaveAttribute("data-motion-count", /.+/);
@@ -39,7 +39,7 @@ test("reading transitions preserve content and stop when reduced motion is enabl
 
 test("desktop search, appearance and directory provide motion without disabled controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await page.goto("/docs/getting-started");
   await expect(page.locator(".public-app button:disabled:visible")).toHaveCount(0);
 
   const directory = page.getByRole("navigation", { name: "文档目录", exact: true });
@@ -106,6 +106,12 @@ test("animated menus and collapsible settings preserve focus and editor state", 
     await page.goto(`/admin/${doc.id}`);
     await expect(page.locator(".bn-editor")).toBeVisible();
     await page.locator(".bn-editor").evaluate(element => element.setAttribute("data-instance-check", "original"));
+    await page.getByRole("button", { name: "专注写作" }).click();
+    await expect(page.locator(".admin-desktop-sidebar")).toBeHidden();
+    await expect(page.locator(".editor-tools")).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".admin-desktop-sidebar")).toBeVisible();
+    await expect(page.locator(".editor-tools")).toBeVisible();
     const settings = page.getByRole("button", { name: "页面设置", exact: true });
     for (let i = 0; i < 2; i++) {
       await settings.click();

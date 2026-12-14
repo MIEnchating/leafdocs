@@ -30,8 +30,11 @@ export default function AdminWorkspace() {
   const [operation, setAction] = useState(false);
   const [navigating, startNavigation] = useTransition();
   const action = operation || navigating;
+  const [openingId, setOpeningId] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [focusMode, setFocusMode] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -47,6 +50,17 @@ export default function AdminWorkspace() {
   const historySequence = useRef(0);
   const listRef = useRef<DocumentSummary[] | null>(null);
   const navigationRequest = useRef<{ id: string; promise: Promise<DocumentDetail> } | null>(null);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    function exit(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+      if (window.document.querySelector('dialog[open], [role="menu"], [role="listbox"], .ui-popover')) return;
+      setFocusMode(false);
+    }
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [focusMode]);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 641px)");
@@ -92,11 +106,19 @@ export default function AdminWorkspace() {
         setDocuments(list);
         listRef.current = list;
         adoptDocument(detail);
+        setSettingsOpen(false);
+        setHistoryOpen(false);
         scrollRef.current?.scrollTo(0, 0);
       } catch (caught) {
         if (!cancelled) { setLoadFailed(true); setError(caught instanceof Error ? caught.message : "无法载入文档"); }
       } finally {
-        if (!cancelled) { setLoading(false); navigationRequest.current = null; }
+        if (!cancelled) {
+          setLoading(false);
+          if (!navigationRequest.current || navigationRequest.current.id === initialId) {
+            navigationRequest.current = null;
+            setOpeningId(null);
+          }
+        }
       }
     }
     void load();
@@ -130,14 +152,34 @@ export default function AdminWorkspace() {
       return;
     }
     const targetId = path.startsWith("/admin/") ? path.slice("/admin/".length) : null;
-    if (targetId === documentRef.current?.id) { setSidebarOpen(false); return; }
+    if (targetId && targetId === initialId && loading) return;
+    if (targetId && targetId === documentRef.current?.id && !loading && !navigating && !loadFailed) {
+      setSidebarOpen(false);
+      return;
+    }
+    if (targetId && targetId === initialId && loadFailed) {
+      setSidebarOpen(false);
+      setLoadAttempt(value => value + 1);
+      return;
+    }
     // Fetch the destination while saving the current draft and resolving its route.
     if (targetId) {
       const promise = api<DocumentDetail>(`/api/documents/${targetId}`);
       void promise.catch(() => {});
+      setOpeningId(targetId);
       navigationRequest.current = { id: targetId, promise };
     }
-    void run(async () => { setSidebarOpen(false); setSettingsOpen(false); setHistoryOpen(false); startNavigation(() => router.push(path)); });
+    let started = false;
+    void run(async () => {
+      setSidebarOpen(false);
+      startNavigation(() => router.push(path));
+      started = true;
+    }).finally(() => {
+      if (!started) {
+        navigationRequest.current = null;
+        setOpeningId(null);
+      }
+    });
   }
 
   async function createDocument(parentId: string | null = null) {
@@ -257,8 +299,25 @@ export default function AdminWorkspace() {
   const closeSidebar = () => setSidebarOpen(false);
   const retryLoad = () => setLoadAttempt(value => value + 1);
   const toggleSettings = () => setSettingsOpen(value => !value);
+  const reveal = useCallback((parentId: string | null) => {
+    setCollapsed(previous => {
+      if (!previous.size) return previous;
+      const next = new Set(previous);
+      const visited = new Set<string>();
+      let id = parentId;
+      while (id && !visited.has(id)) {
+        visited.add(id);
+        next.delete(id);
+        id = listRef.current?.find(item => item.id === id)?.parentId ?? null;
+      }
+      return next.size === previous.size ? previous : next;
+    });
+  }, []);
   const directoryProps = {
-    documents, treeIndex, activeId: document?.id, action, loading, collapsed, sidebarOpen,
+    documents, treeIndex, activeId: document?.id, openingId: openingId ?? (loading ? initialId : undefined),
+    activeDirty: status !== "saved", action, loading, collapsed, sidebarOpen,
+    reveal,
+    toggleAll: (collapse: boolean) => setCollapsed(collapse ? new Set(documents.filter(item => treeIndex.has(item.id)).map(item => item.id)) : new Set()),
     toggleBranch: (id: string) => setCollapsed(previous => {
       const next = new Set(previous);
       if (next.has(id)) next.delete(id);
@@ -277,15 +336,19 @@ export default function AdminWorkspace() {
   };
 
   return (
-    <div className="admin-workspace">
+    <div className="admin-workspace" data-focus={focusMode} data-sidebar-hidden={sidebarHidden || focusMode}>
       <WorkspaceDirectory {...directoryProps} />
 
       <main className="admin-main">
         <WorkspaceToolbar
-          {...{ document, status, publishedClean, uploading, action, loading, navigating, loadFailed, moreOpen, setMoreOpen, openPreview, publish, openHistory, unpublish, removeDocument }}
+          {...{ document, status, publishedClean, uploading, action, loading, navigating, loadFailed, moreOpen, setMoreOpen, openPreview, publish, unpublish, removeDocument }}
+          focusMode={focusMode}
+          onToggleFocus={() => setFocusMode(value => !value)}
+          sidebarHidden={sidebarHidden}
+          onToggleSidebar={() => setSidebarHidden(hidden => !hidden)}
           onOpenNavigation={() => setSidebarOpen(true)}
-          onToggleSettings={toggleSettings}
-          onTransfer={() => setTransferOpen(true)}
+          parent={documents.find(item => item.id === document?.parentId)}
+          navigate={navigate}
           onCreateChild={() => { if (document) void createDocument(document.id); }}
         />
 
@@ -307,7 +370,7 @@ export default function AdminWorkspace() {
 
         <WorkspaceEditor
           {...{ document, documents, treeIndex, scrollRef, editorKey, loading, navigating, loadFailed, action,
-            publishedClean, settingsOpen, edit, editContent, setError, changePendingUploads, openHistory, createDocument }}
+            settingsOpen, edit, editContent, setError, changePendingUploads, openHistory, createDocument }}
           onToggleSettings={toggleSettings}
           onRetry={retryLoad}
         />

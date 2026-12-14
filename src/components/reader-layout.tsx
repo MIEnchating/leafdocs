@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DocumentHeading } from "@/lib/document-outline";
+import { ListBullets } from "@phosphor-icons/react/dist/ssr";
 import { ChevronDown } from "./icons";
 
 export function ReaderLayout({ items, header, children }: {
@@ -106,6 +107,7 @@ export function ReaderLayout({ items, header, children }: {
       {children}
     </article>
     {hasOutline && <nav ref={outline} className="reader-outline" aria-label="本页内容">
+      <div className="mb-3 flex items-center gap-2 font-semibold"><ListBullets size={16} />本页内容</div>
       {links}
     </nav>}
   </div>;

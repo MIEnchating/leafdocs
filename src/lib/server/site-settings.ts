@@ -2,7 +2,8 @@ import { cache } from "react";
 import { z } from "zod";
 import { prisma } from "./db";
 import { HttpError } from "./http";
-import { defaultSiteSettings } from "../site-settings";
+import { parseIcon, formatIcon } from "../icon-options";
+import { defaultSiteSettings, faviconUrlHint, faviconUrlLimit, validFaviconUrl } from "../site-settings";
 
 export const getSiteSettings = cache(async () => {
   const settings = await prisma.siteSettings.findUnique({ where: { id: "default" } });
@@ -11,7 +12,11 @@ export const getSiteSettings = cache(async () => {
 
 const settingsBody = z.object({
   title: z.string().trim().min(1, "请输入文档站名称。").max(60, "名称最多 60 个字符。"),
-  icon: z.enum(["file", "book", "rocket", "settings", "key", "idea", "plug", "compass", "cloud"]),
+  icon: z.string().max(32).refine(value => {
+    const { name, color } = parseIcon(value);
+    return formatIcon(name, color) === value;
+  }, "请选择有效的站点图标和颜色。"),
+  faviconUrl: z.string().trim().max(faviconUrlLimit, "图标地址过长。").refine(validFaviconUrl, faviconUrlHint).optional(),
   description: z.string().trim().max(240, "简介最多 240 个字符。"),
   version: z.number().int().positive(),
 }).strict();

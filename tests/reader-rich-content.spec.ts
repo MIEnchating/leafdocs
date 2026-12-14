@@ -59,3 +59,63 @@ test("editable callouts and rich blocks stay consistent in drafts, preview and p
     await request.delete(`/api/documents/${draft.id}`, { headers });
   }
 });
+
+test("images open above draft previews and zoom in the mobile reader", async ({ page, context }) => {
+  const headers = { Origin: process.env.APP_URL! };
+  const request = context.request;
+  const url = "https://example.com/document-image.png";
+  await page.route(url, route => route.fulfill({
+    contentType: "image/svg+xml",
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><rect width="100%" height="100%" fill="navy"/></svg>',
+  }));
+  expect((await request.post("/api/auth/login", { headers, data: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD } })).ok()).toBeTruthy();
+  const draft = await (await request.post("/api/documents", { headers, data: { title: "图片预览测试" } })).json();
+  const path = `/api/documents/${draft.id}`;
+  try {
+    const saved = await request.patch(path, { headers, data: {
+      version: draft.version,
+      content: [{ type: "image", props: { url, caption: "配置示意图", previewWidth: 180 } }],
+    } });
+    expect(saved.ok()).toBeTruthy();
+    await page.goto(`/admin/${draft.id}`);
+    await expect(page.locator(".bn-editor")).toBeVisible();
+    await page.getByRole("button", { name: "预览", exact: true }).click();
+    const preview = page.getByRole("dialog", { name: "草稿预览" });
+    const imageButton = page.getByRole("button", { name: "放大查看：配置示意图" });
+    await imageButton.click();
+    const viewer = page.getByRole("dialog", { name: "图片预览" });
+    const image = viewer.getByRole("img", { name: "配置示意图" });
+    await expect(image).toBeVisible();
+    expect((await image.boundingBox())!.width).toBeGreaterThan(900);
+    await image.dblclick();
+    await expect(viewer.getByRole("button", { name: "适应窗口" })).toHaveText("2×");
+    await page.mouse.move(500, 400);
+    await page.mouse.down();
+    await page.mouse.move(600, 400, { steps: 5 });
+    await page.mouse.up();
+    await expect(viewer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+    await expect(preview).toBeVisible();
+    await page.getByRole("button", { name: "关闭预览" }).click();
+    await page.getByRole("button", { name: "发布", exact: true }).click();
+    await expect(page.getByRole("button", { name: "已发布", exact: true })).toBeDisabled();
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(`/docs/${draft.slug}`);
+    await imageButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(image).toBeVisible();
+    const width = (await image.boundingBox())!.width;
+    expect(width).toBeGreaterThan(180);
+    expect(width).toBeLessThanOrEqual(360);
+    await viewer.getByRole("button", { name: "放大图片" }).click();
+    await expect.poll(async () => (await image.boundingBox())!.width).toBeGreaterThan(width);
+    await viewer.getByRole("button", { name: "适应窗口" }).click();
+    await expect.poll(async () => (await image.boundingBox())!.width).toBe(width);
+    await viewer.getByRole("button", { name: "关闭图片预览" }).click();
+    await expect(viewer).toBeHidden();
+    await expect(imageButton).toBeFocused();
+  } finally {
+    await request.delete(path, { headers });
+  }
+});

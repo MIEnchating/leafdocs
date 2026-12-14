@@ -1,20 +1,17 @@
 .reader-layout {
   --article-h2: 24px;
   --article-h3: 21px;
-  --article-leading: 1.75;
+  --article-leading: 1.88;
   max-width: var(--public-width);
   margin-inline: auto;
   padding: var(--public-top) var(--public-inset) 80px;
 }
-.reader-article { width: 100%; min-width: 0; max-width: 650px; }
+.reader-article { width: 100%; min-width: 0; max-width: 710px; }
 .reader-layout:not([data-has-outline], .reader-loading) .reader-article { margin-inline: auto; }
-.reader-header { margin-bottom: 22px; }
+.reader-header { margin-bottom: 30px; border-bottom: 1px solid var(--divider-strong); padding-bottom: 24px; }
 .reader-header h1 {
   margin: 0;
-  font-size: 32px;
-  line-height: 1.3;
-  font-weight: 600;
-  letter-spacing: -.03em;
+  font: 700 36px/1.45 var(--font-print);
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
@@ -22,10 +19,10 @@
 html[data-theme="paper"] .reader-article .document-content { --document-blue: #4874db; }
 .reader-article .document-content :is(h2, h3, h4, h5, h6) {
   margin: 42px 0 12px;
-  font-weight: 600;
-  letter-spacing: -.02em;
+  font-family: var(--font-print);
+  font-weight: 700;
 }
-.reader-article .document-content h2 { margin-top: 52px; }
+.reader-article .document-content h2 { margin-top: 40px; }
 .reader-article .document-content > :first-child :is(h2, h3, h4, h5, h6) { margin-top: 0; }
 .reader-article .document-content p { margin-block: 14px; }
 .reader-article .document-content strong { color: var(--foreground); font-weight: 600; }
@@ -40,7 +37,7 @@ html[data-theme="paper"] .reader-article .document-content { --document-blue: #4
   background: color-mix(in srgb, var(--callout-ink) 4%, var(--paper));
 }
 .reader-article .document-callout[data-tone="note"] { --callout-ink: var(--muted); }
-.reader-updated { display: block; margin-top: 46px; color: var(--muted); font-size: 13px; }
+.reader-updated { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .reader-outline { display: none; }
 .outline-links { margin: 0; padding: 0; list-style: none; }
 .outline-links a {
@@ -53,7 +50,7 @@ html[data-theme="paper"] .reader-article .document-content { --document-blue: #4
   transition: var(--motion-colors);
 }
 .outline-links a:hover { color: var(--foreground); }
-.outline-links a[aria-current="location"] { border-color: var(--foreground); color: var(--foreground); }
+.outline-links a[aria-current="location"] { border-color: var(--accent); color: var(--link); font-weight: 550; }
 .outline-links a:focus-visible { outline-offset: -2px; }
 .mobile-outline { margin: 0 0 24px; border-block: 1px solid var(--border); }
 .mobile-outline summary {
@@ -75,7 +72,7 @@ html[data-theme="paper"] .reader-article .document-content { --document-blue: #4
 @container reading-area (min-width: 850px) {
   .reader-layout:is([data-has-outline], .reader-loading) {
     display: grid;
-    grid-template-columns: minmax(0, 650px) minmax(170px, 1fr);
+    grid-template-columns: minmax(0, 710px) minmax(170px, 1fr);
     gap: clamp(32px, 6.55cqi, 76px);
     padding-right: 40px;
   }
@@ -100,7 +97,7 @@ html[data-theme="paper"] .reader-article .document-content { --document-blue: #4
 .article-pagination > a { display: grid; min-width: 0; gap: 5px; padding: 10px 0; color: var(--body-text); }
 .article-pagination span { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
 .article-pagination strong { font-weight: 500; overflow-wrap: anywhere; }
-.article-pagination a:hover, .article-pagination a:hover span { color: var(--foreground); }
+.article-pagination a:hover { color: var(--link); }
 .pagination-next { grid-column: 2; justify-items: end; text-align: right; }
 .reader-loading { min-height: 72vh; }
 .reader-skeleton-title { width: min(370px, 70%); height: 41px; }
@@ -112,7 +109,7 @@ html[data-theme="paper"] .reader-article .document-content { --document-blue: #4
 
 @container reading-area (max-width: 560px) {
   .reader-layout { --article-h2: 22px; --article-h3: 19px; padding-bottom: 48px; }
-  .reader-header h1 { font-size: 28px; }
+  .reader-header h1 { font-size: 26px; }
   .reader-article .document-content :is(h2, h3, h4, h5, h6) { margin-top: 34px; }
   .reader-article .document-content .document-callout { padding: 12px; }
   .article-pagination { gap: 10px; }

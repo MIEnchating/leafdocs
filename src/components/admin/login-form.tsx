@@ -1,23 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, LoaderCircle, LockKeyhole } from "@/components/icons";
+import { ArrowLeft, ArrowRight, CircleAlert, Eye, LoaderCircle } from "@/components/icons";
+import { EyeSlash } from "@phosphor-icons/react/dist/ssr";
+import { Brand } from "../brand";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { AppearancePicker } from "@/components/appearance-picker";
-import { DocumentIcon } from "@/components/document-icon";
-import { useSiteSettings } from "@/components/site-provider";
 
-export default function LoginForm({ initialError = "" }: { initialError?: string }) {
+export default function LoginForm({ initialError = "", origin }: { initialError?: string; origin?: string }) {
   const router = useRouter();
-  const site = useSiteSettings();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
+  const [wrongAddress, setWrongAddress] = useState(false);
+
+  useEffect(() => {
+    setWrongAddress(!!origin && location.origin !== origin);
+  }, [origin]);
+
+  const [visible, setVisible] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+
+  function checkCaps(event: React.KeyboardEvent<HTMLInputElement>) {
+    setCapsLock(event.getModifierState("CapsLock"));
+  }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (origin && location.origin !== origin) {
+      setWrongAddress(true);
+      return;
+    }
     const form = new FormData(event.currentTarget);
     setPending(true);
+    setVisible(false);
     setError("");
     try {
       const response = await fetch("/api/auth/login", {
@@ -25,6 +43,7 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: form.get("email"), password: form.get("password") }),
       });
+      if (response.status === 403) throw new Error("无法确认登录来源，请在浏览器新标签页中直接打开登录页。");
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "登录失败，请检查邮箱和密码");
       router.push("/admin");
@@ -38,27 +57,39 @@ export default function LoginForm({ initialError = "" }: { initialError?: string
   return (
     <main className="admin-login">
       <nav className="login-navigation" aria-label="登录页导航">
-        <Link href="/" className="login-back"><ArrowLeft size={17} /> 返回文档站</Link>
+        <Brand />
         <AppearancePicker />
       </nav>
-      <div className="login-card">
-        <div className="login-identity">
-          <span className="brand-mark" aria-hidden="true"><DocumentIcon icon={site.icon} size={23} weight="bold" /></span>
-          <span>{site.title}</span>
+      <div className="ink-landscape" aria-hidden="true" />
+      <section className="login-panel" aria-labelledby="login-title">
+        <div className="login-card">
+          <h1 id="login-title">登录工作台</h1>
+          {wrongAddress ? <div className="login-address" role="alert">
+            <p>当前网址与工作台配置不一致，请从以下地址登录。</p>
+            <a className="text-link" href={origin + "/login"} rel="noreferrer">{origin}/login <ArrowRight size={16} /></a>
+          </div> : <form method="post" action="/api/auth/login" onSubmit={submit} onInput={() => setError("")}>
+            <label htmlFor="email">邮箱地址</label>
+            <div className="login-field">
+              <Input className="border-0 p-0 shadow-none focus-visible:ring-0" suppressHydrationWarning id="email" name="email" type="email" placeholder="name@example.com" autoComplete="username" autoCapitalize="none" spellCheck={false} required disabled={pending} />
+            </div>
+            <label htmlFor="password">密码</label>
+            <div className="login-field">
+              <Input className="border-0 p-0 shadow-none focus-visible:ring-0" suppressHydrationWarning id="password" name="password" type={visible ? "text" : "password"} placeholder="请输入密码" autoComplete="current-password" autoCapitalize="none" spellCheck={false}
+                onKeyDown={checkCaps} onKeyUp={checkCaps} onBlur={() => setCapsLock(false)} required disabled={pending} />
+              <button type="button" className="admin-icon-button" aria-label={visible ? "隐藏密码" : "显示密码"} disabled={pending}
+                onMouseDown={event => event.preventDefault()} onClick={() => setVisible(value => !value)}>
+                {visible ? <EyeSlash size={19} aria-hidden="true" /> : <Eye size={19} weight="regular" />}
+              </button>
+            </div>
+            {capsLock && <small role="status">大写锁定已开启</small>}
+            {error && <div className="admin-inline-error" role="alert"><CircleAlert size={17} />{error}</div>}
+            <Button className="login-submit" type="submit" disabled={pending}>
+              {pending ? <>正在登录… <LoaderCircle className="admin-spin" size={17} /></> : "进入工作台"}
+            </Button>
+          </form>}
+          <Link href="/" className="login-back"><ArrowLeft size={15} />返回文档站</Link>
         </div>
-        <h1>登录工作台</h1>
-        <form method="post" action="/api/auth/login" onSubmit={submit}>
-          <label htmlFor="email">邮箱地址</label>
-          <input suppressHydrationWarning id="email" name="email" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} required disabled={pending} />
-          <label htmlFor="password">密码</label>
-          <input suppressHydrationWarning id="password" name="password" type="password" autoComplete="current-password" required disabled={pending} />
-          {error && <div className="admin-inline-error" role="alert">{error}</div>}
-          <button className="admin-button admin-button-primary" type="submit" disabled={pending}>
-            {pending ? <LoaderCircle className="admin-spin" size={17} /> : <LockKeyhole size={16} />}
-            {pending ? "正在登录…" : "进入工作台"}
-          </button>
-        </form>
-      </div>
+      </section>
     </main>
   );
 }

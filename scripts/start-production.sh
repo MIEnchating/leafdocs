@@ -3,9 +3,9 @@ set -eu
 
 export NODE_ENV=production
 : "${DATABASE_URL:?Set DATABASE_URL before starting production}"
-: "${APP_URL:?Set APP_URL to the public HTTPS origin}"
 
 node --input-type=module <<'JS'
+if (!process.env.APP_URL) process.exit(0);
 let valid = false;
 try {
   const url = new URL(process.env.APP_URL);

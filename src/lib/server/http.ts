@@ -42,18 +42,21 @@ export async function route(handler: () => Promise<Response>): Promise<Response>
   }
 }
 
-// Trust an explicitly configured canonical URL rather than forwarded proxy headers.
+// A forwarded port can differ from the URL the browser actually opened.
+// Only use browser fetch metadata for dynamic previews, never for a pinned URL.
 export function requireSameOrigin(request: Request): void {
   const origin = request.headers.get("origin");
-  const expected = new URL(process.env.APP_URL || request.url).origin;
-  if (!origin || origin === "null") throw new HttpError(403, "请求来源无效，请刷新页面后重试。");
-  try {
-    if (new URL(origin).origin !== expected || new URL(origin).pathname !== "/") {
-      throw new HttpError(403, "请求来源无效，请刷新页面后重试。");
+  const site = request.headers.get("sec-fetch-site");
+  const configured = process.env.APP_URL;
+  if (origin && URL.canParse(origin) && (site === null || site === "same-origin")) {
+    const source = new URL(origin);
+    if (source.origin === origin && ["http:", "https:"].includes(source.protocol)) {
+      if (origin === new URL(configured || request.url).origin) return;
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(source.hostname);
+      if (!configured && site === "same-origin" && (source.protocol === "https:" || loopback)) return;
     }
-  } catch {
-    throw new HttpError(403, "请求来源无效，请刷新页面后重试。");
   }
+  throw new HttpError(403, "请求来源无效，请从文档站的登录页面重试。");
 }
 
 export async function readJson(request: Request, maxBytes = 2 * 1024 * 1024): Promise<unknown> {

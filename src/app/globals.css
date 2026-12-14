@@ -1,9 +1,31 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="graphite"], [data-theme="graphite"] *));
+@theme inline {
+  --color-background: var(--paper);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--paper);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary-fill);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--surface-soft);
+  --color-secondary-foreground: var(--body-text);
+  --color-muted: var(--surface-soft);
+  --color-muted-foreground: var(--muted);
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  --color-destructive: var(--danger);
+  --color-border: var(--border);
+  --color-input: var(--divider-strong);
+  --color-ring: var(--accent);
+}
+
 :root {
   --font-sans: "Geist Sans", "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-print: "Noto Serif SC Variable", "Songti SC", SimSun, serif;
   --font-mono: "Geist Mono", "SF Mono", Consolas, monospace;
-  --primary-fill: color-mix(in srgb, var(--accent) 92%, var(--foreground));
   --ease-ui: cubic-bezier(.2,.8,.2,1);
   --ease-spatial: cubic-bezier(.32,.72,0,1);
   --ease-editorial: cubic-bezier(.16,1,.3,1);
@@ -11,7 +33,8 @@
   --duration-panel: 220ms;
   --duration-editorial: 320ms;
   --site-bar-height: 58px;
-  --site-directory-width: clamp(232px, 19vw, 272px);
+  --site-directory-width: clamp(246px, 19vw, 274px);
+  --directory-row-gap: 4px;
   --layer-nav: 20;
   --layer-overlay: 40;
   --layer-modal: 50;
@@ -34,9 +57,11 @@ body {
   font: 14px/1.65 var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
-a { color: inherit; text-decoration: none; }
-button, input, textarea, select { font: inherit; }
-button { cursor: pointer; color: inherit; }
+@layer base {
+  a { color: inherit; text-decoration: none; }
+  button, input, textarea, select { font: inherit; }
+  button { cursor: pointer; color: inherit; }
+}
 button:disabled { opacity: .5; cursor: not-allowed; }
 button, a, summary { touch-action: manipulation; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
@@ -74,16 +99,13 @@ kbd {
 
 .brand { display: inline-flex; min-width: 0; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; }
 .brand-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brand-mark {
-  display: grid;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--on-accent);
+.brand-mark { display: inline-grid; flex: none; place-items: center; color: var(--link); }
+.brand-title, .admin-brand strong { font-family: var(--font-print); letter-spacing: .025em; }
+.ink-landscape {
+  pointer-events: none;
+  background: url("/ink-lake.webp") right bottom / contain no-repeat;
 }
+html[data-theme="graphite"] .ink-landscape { filter: invert(1) hue-rotate(180deg); opacity: .78; }
 
 .surface-dialog {
   --surface-from: translateY(12px) scale(.975);
@@ -96,7 +118,7 @@ kbd {
   overscroll-behavior: contain;
   margin: 0 auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--paper);
   color: var(--foreground);
   box-shadow: var(--elevation);

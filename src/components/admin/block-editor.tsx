@@ -1,6 +1,6 @@
 "use client";
 
-import { FormattingToolbar, FormattingToolbarController, getDefaultReactSlashMenuItems, getFormattingToolbarItems, SuggestionMenuController, useCreateBlockNote, type FormattingToolbarProps } from "@blocknote/react";
+import { FormattingToolbar, FormattingToolbarController, getDefaultReactSlashMenuItems, getFormattingToolbarItems, SuggestionMenuController, useCreateBlockNote, useEditorState, type FormattingToolbarProps } from "@blocknote/react";
 import { BlockNoteView } from "@blocknote/mantine";
 import { zh } from "@blocknote/core/locales";
 import { FilePanelExtension, filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core/extensions";
@@ -11,7 +11,8 @@ import { memo, useCallback, useEffect, useRef } from "react";
 import { calloutLabels, calloutTones } from "@/lib/callouts";
 import { MAX_ATTACHMENT_MB, MAX_ATTACHMENT_SIZE } from "@/lib/attachments";
 import { CalloutIcon } from "../callout-icon";
-import { Paperclip } from "../icons";
+import { ArrowBendUpRight, ImageSquare, TextB, TextItalic, TextStrikethrough, TextUnderline } from "@phosphor-icons/react/dist/ssr";
+import { Code2, Paperclip, Undo2 } from "../icons";
 import { editorSchema } from "./editor-schema";
 
 type Props = {
@@ -26,6 +27,14 @@ function EditorFormattingToolbar(props: FormattingToolbarProps) {
   const items = getFormattingToolbarItems(props.blockTypeSelectItems).filter(item => item.key !== "filePreviewButton");
   return <FormattingToolbar {...props}>{items}</FormattingToolbar>;
 }
+
+const formats = [
+  ["bold", "加粗", TextB],
+  ["italic", "斜体", TextItalic],
+  ["underline", "下划线", TextUnderline],
+  ["strike", "删除线", TextStrikethrough],
+  ["code", "行内代码", Code2],
+] as const;
 
 function BlockEditor({ content, onChange, onError, onUploadChange, editable = true }: Props) {
   const { siteTheme } = useTheme();
@@ -73,16 +82,28 @@ function BlockEditor({ content, onChange, onError, onUploadChange, editable = tr
     root.addEventListener("error", handleError, true);
     return () => root.removeEventListener("error", handleError, true);
   }, [content, editor]);
-  function addAttachment() {
+  const styles = useEditorState({ editor, selector: () => editor.getActiveStyles() });
+
+  function addFile(type: "file" | "image") {
     const { block } = editor.getTextCursorPosition();
-    const [attachment] = editor.insertBlocks([{ type: "file" }], block, "after");
+    const [attachment] = editor.insertBlocks([{ type }], block, "after");
     editor.getExtension(FilePanelExtension)?.showMenu(attachment.id);
   }
 
   return <div ref={viewRef} className="admin-block-editor-view">
-    <div className="editor-attachments">
-      <button type="button" className="admin-button" disabled={!editable} onClick={addAttachment}><Paperclip size={16} /> 上传附件</button>
-      <small>单个文件最多 {MAX_ATTACHMENT_MB} MB</small>
+    <div className="editor-tools" role="group" aria-label="正文工具" onMouseDown={event => event.preventDefault()}>
+      <button type="button" disabled={!editable} aria-label="撤销正文修改" title="撤销" onClick={() => { editor.undo(); editor.focus(); }}><Undo2 size={17} weight="regular" /></button>
+      <button type="button" disabled={!editable} aria-label="重做正文修改" title="重做" onClick={() => { editor.redo(); editor.focus(); }}><ArrowBendUpRight size={17} /></button>
+      <span />
+      {formats.map(([style, label, Icon]) => (
+        <button key={style} type="button" disabled={!editable} aria-label={label} title={label} aria-pressed={!!styles[style]}
+          onClick={() => { editor.focus(); editor.toggleStyles({ [style]: true }); }}>
+          <Icon size={17} weight="regular" />
+        </button>
+      ))}
+      <span />
+      <button type="button" disabled={!editable} aria-label="插入图片" title="插入图片" onClick={() => addFile("image")}><ImageSquare size={18} /></button>
+      <button type="button" disabled={!editable} aria-label="上传附件" title={`上传附件，单个文件最多 ${MAX_ATTACHMENT_MB} MB`} onClick={() => addFile("file")}><Paperclip size={17} /><span>上传附件</span></button>
     </div>
     <BlockNoteView editor={editor} theme={isDarkTheme(siteTheme) ? "dark" : "light"} editable={editable} onChange={handleChange} formattingToolbar={false} slashMenu={false}>
       <FormattingToolbarController formattingToolbar={EditorFormattingToolbar} />

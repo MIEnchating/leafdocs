@@ -1,7 +1,9 @@
+import { Button } from "@/components/ui/button";
 import dynamic from "next/dynamic";
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { DocumentIcon } from "@/components/document-icon";
-import { BookOpen, CircleAlert, History, Plus, Settings2 } from "@/components/icons";
+import { ArrowUp, ListBullets } from "@phosphor-icons/react/dist/ssr";
+import { BookOpen, CalendarDays, Clock3, CircleAlert, History, Plus, Settings2 } from "@/components/icons";
 import { LoadingPlaceholder } from "@/components/loading-placeholder";
 import { IconPicker } from "@/components/ui/icon-picker";
 import { Collapsible, MotionRegion } from "@/components/ui/motion-region";
@@ -37,7 +39,6 @@ type Props = {
   navigating: boolean;
   loadFailed: boolean;
   action: boolean;
-  publishedClean: boolean;
   settingsOpen: boolean;
   edit: (patch: DraftChanges) => void;
   editContent: (content: unknown[]) => void;
@@ -51,9 +52,10 @@ type Props = {
 
 export function WorkspaceEditor({
   document, documents, treeIndex, scrollRef, editorKey, loading, navigating,
-  loadFailed, action, publishedClean, settingsOpen, edit, editContent, setError,
+  loadFailed, action, settingsOpen, edit, editContent, setError,
   changePendingUploads, onToggleSettings, onRetry, openHistory, createDocument,
 }: Props) {
+  const selectedHeading = useRef<number | null>(null);
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const disabled = action || loading || loadFailed;
 
@@ -63,26 +65,72 @@ export function WorkspaceEditor({
   }, []);
   useLayoutEffect(resizeTitle, [document?.title, loading, resizeTitle]);
   useEffect(() => {
+    const observer = new ResizeObserver(resizeTitle);
+    if (titleRef.current?.parentElement) observer.observe(titleRef.current.parentElement);
     const fonts = window.document.fonts;
     fonts.addEventListener("loadingdone", resizeTitle);
     window.addEventListener("resize", resizeTitle);
     return () => {
+      observer.disconnect();
       fonts.removeEventListener("loadingdone", resizeTitle);
       window.removeEventListener("resize", resizeTitle);
     };
-  }, [resizeTitle]);
+  }, [resizeTitle, !!document]);
 
   const excludedParents = useMemo(() => descendantIds(treeIndex, document?.id), [treeIndex, document?.id]);
   const deferredContent = useDeferredValue(document?.content);
   const outline = useMemo(() => deferredContent ? documentOutline(deferredContent) : [], [deferredContent]);
-  const wordCount = useMemo(() => textContent(deferredContent).replace(/\s/g, "").length.toLocaleString(), [deferredContent]);
-  function goToHeading(id: string) {
-    const target = scrollRef.current?.querySelector(`[data-id="${CSS.escape(id)}"]`);
-    target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" });
-  }
+  const wordCount = useMemo(() => textContent(deferredContent).replace(/\s/g, "").length, [deferredContent]);
+  const [activeHeading, setActiveHeading] = useState(0);
+  const headings = useCallback(() => {
+    // Imported documents may lack block IDs until BlockNote normalizes the draft.
+    const nodes = scrollRef.current?.querySelectorAll('.bn-editor .bn-block-content[data-content-type="heading"]');
+    return Array.from(nodes ?? []).filter(node => node.textContent?.trim());
+  }, [scrollRef]);
 
-  const outlineLinks = outline.map(item => (
-    <button key={item.id} type="button" style={{ paddingInlineStart: 9 + 12 * Math.min(4, item.depth) }} onClick={() => goToHeading(item.id)}>
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll || !outline.length) return;
+    const update = () => {
+      const top = scroll.getBoundingClientRect().top + 96;
+      const bottom = scroll.scrollTop > 0 && scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 1;
+      const nodes = headings();
+      // Several anchors can share the same scroll position near the end of a short page.
+      const selected = selectedHeading.current;
+      if (selected !== null && nodes[selected]) {
+        const target = nodes[selected].getBoundingClientRect().top;
+        if ((bottom || scroll.scrollHeight === scroll.clientHeight) && target >= top - 32) {
+          setActiveHeading(selected);
+          return;
+        }
+      }
+      let index = 0;
+      while (index + 1 < nodes.length && (bottom || nodes[index + 1].getBoundingClientRect().top <= top)) index++;
+      setActiveHeading(index);
+    };
+    update();
+    scroll.addEventListener("scroll", update);
+    const observer = new ResizeObserver(update);
+    if (scroll.firstElementChild) observer.observe(scroll.firstElementChild);
+    return () => { scroll.removeEventListener("scroll", update); observer.disconnect(); };
+  }, [scrollRef, outline, headings]);
+
+  useEffect(() => {
+    selectedHeading.current = null;
+    setActiveHeading(0);
+  }, [editorKey]);
+
+  function scrollBehavior() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+  }
+  const outlineLinks = outline.map((item, index) => (
+    <button key={item.id} type="button" aria-current={activeHeading === index ? "location" : undefined}
+      style={{ paddingInlineStart: 12 + 12 * Math.min(4, item.depth) }}
+      onClick={() => {
+        selectedHeading.current = index;
+        setActiveHeading(index);
+        headings()[index]?.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+      }}>
       {item.title}
     </button>
   ));
@@ -91,10 +139,6 @@ export function WorkspaceEditor({
     label: item.title,
     icon: <DocumentIcon icon={item.icon} />,
   })), [documents, excludedParents]);
-  const publicationLabel = document?.publishedAt
-    ? (publishedClean ? "已发布" : "有更新待发布")
-    : "草稿";
-
   return <>
     <div className="admin-editor-scroll" ref={scrollRef} aria-busy={loading || navigating}>
       {document ? <>
@@ -108,15 +152,16 @@ export function WorkspaceEditor({
               disabled={disabled} maxLength={160}
             />
           </div>
-          <div className="editor-document-meta">
-            <span className={`admin-publication-badge ${document.publishedAt ? "is-published" : ""}`}><span />{publicationLabel}</span>
-            <span>更新于 {friendlyDate(document.updatedAt)}</span>
-          </div>
-          <div className="editor-submeta">
-            <button disabled={disabled} className={settingsOpen ? "is-selected" : ""} aria-expanded={settingsOpen} onClick={onToggleSettings}>
-              <Settings2 size={13} /> 页面设置
-            </button>
-            <button disabled={disabled} onClick={() => void openHistory()}><History size={13} /> 历史版本</button>
+          <div className="editor-info">
+            <div className="editor-document-meta">
+              <time dateTime={document.updatedAt}><CalendarDays size={15} />更新于 {friendlyDate(document.updatedAt)}</time>
+            </div>
+            <div className="editor-submeta">
+              <Button variant="ghost" size="sm" disabled={disabled} className={settingsOpen ? "is-selected" : ""} aria-expanded={settingsOpen} onClick={onToggleSettings}>
+                <Settings2 size={15} /> 页面设置
+              </Button>
+              <Button variant="ghost" size="sm" disabled={disabled} onClick={() => void openHistory()}><History size={15} /> 历史版本</Button>
+            </div>
           </div>
           <Collapsible open={settingsOpen}>
             <div className="editor-settings">
@@ -148,7 +193,15 @@ export function WorkspaceEditor({
             />
           </div>
         </MotionRegion>
-        {outline.length > 0 && <nav className="editor-outline" aria-label="本页内容"><span>本页内容</span>{outlineLinks}</nav>}
+        {outline.length > 0 && <nav className="editor-outline" aria-label="本页内容">
+          <span><ListBullets size={17} />本页内容</span>
+          {outlineLinks}
+          <button type="button" className="outline-top" onClick={() => {
+            selectedHeading.current = null;
+            setActiveHeading(0);
+            scrollRef.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
+          }}><ArrowUp size={15} />返回顶部</button>
+        </nav>}
       </> : loading ? (
         <div className="editor-paper"><LoadingPlaceholder label="正在打开文档…" /></div>
       ) : loadFailed ? (
@@ -163,6 +216,10 @@ export function WorkspaceEditor({
         </div>
       )}
     </div>
-    {document && <footer className="admin-statusbar"><span>{wordCount} 字</span><span>版本 {document.version}</span></footer>}
+    {document && <footer className="admin-statusbar">
+      <span>{wordCount.toLocaleString()} 字</span>
+      {wordCount > 0 && <span><Clock3 size={14} />约 {Math.ceil(wordCount / 400)} 分钟阅读</span>}
+      <span>版本 {document.version}</span>
+    </footer>}
   </>;
 }

@@ -1,8 +1,3 @@
-.admin-workspace button, .admin-login button {
-  cursor: pointer;
-  font: inherit;
-}
-
 .admin-workspace button:disabled, .admin-login button:disabled {
   cursor: default;
   opacity: .5;

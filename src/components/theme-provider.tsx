@@ -1,8 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { createContext, useContext, useLayoutEffect, useState } from "react";
-import { isDarkTheme, normalizeSiteTheme, publicReadingPath, themeStorageKey, type SiteTheme } from "@/lib/themes";
+import { isDarkTheme, normalizeSiteTheme, themeStorageKey, type SiteTheme } from "@/lib/themes";
 
 type Preferences = {
   siteTheme: SiteTheme;
@@ -12,9 +11,8 @@ type Preferences = {
 const ThemeContext = createContext<Preferences | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   const [preference, setSiteTheme] = useState<SiteTheme | null>(null);
-  const siteTheme = preference ?? (publicReadingPath.test(pathname) ? "graphite" : "paper");
+  const siteTheme = preference ?? "paper";
   const [preferencesReady, setPreferencesReady] = useState(false);
   useLayoutEffect(() => {
     try {
@@ -28,7 +26,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement;
     root.dataset.theme = siteTheme;
     root.dataset.appearance = isDarkTheme(siteTheme) ? "dark" : "light";
-    // A route's default must not become a saved choice for the whole site.
+    // Only save an explicit choice.
     if (!preference) return;
     try {
       localStorage.setItem(themeStorageKey, preference);

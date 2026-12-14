@@ -1,6 +1,7 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import Link, { useLinkStatus, type LinkProps } from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { indexDocumentTree } from "@/lib/document-tree";
 import type { PublishedDocument } from "@/lib/types";
@@ -17,7 +18,7 @@ type Props = {
   sidebarHidden: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
-  onHome: (section: "overview" | "recent") => void;
+  homeLinks: Record<"overview" | "recent", LinkProps>;
   onNavigate: (slug: string) => void;
   searchButton: ReactNode;
 };
@@ -51,7 +52,8 @@ function DocumentNavigationLink({ doc, pathname, onNavigate }: {
   );
 }
 
-export function PublicDirectory({ documents, pathname, activeDocument, sidebarHidden, mobileOpen, onCloseMobile, onHome, onNavigate, searchButton }: Props) {
+export function PublicDirectory({ documents, pathname, activeDocument, sidebarHidden, mobileOpen, onCloseMobile, homeLinks, onNavigate, searchButton }: Props) {
+  const recent = useSearchParams().get("sort") === "recent" && pathname === "/";
   const treeIndex = useMemo(() => indexDocumentTree(documents), [documents]);
   const [collapsedBranches, setCollapsedBranches] = useState<Set<string>>(new Set());
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -120,22 +122,21 @@ export function PublicDirectory({ documents, pathname, activeDocument, sidebarHi
     <nav className="document-nav" aria-label="文档目录">{tree()}</nav>
   </>;
   const shortcuts = <nav className="directory-shortcuts" aria-label="快捷导航">
-    <Link href="/" scroll={false} onNavigate={() => onHome("overview")} className={`sidebar-link overview-link ${pathname === "/" ? "active" : ""}`} aria-current={pathname === "/" ? "page" : undefined}>
+    <Link {...homeLinks.overview} className={`sidebar-link overview-link ${pathname === "/" && !recent ? "active" : ""}`} aria-current={pathname === "/" && !recent ? "page" : undefined}>
       <BookOpen size={17} weight="regular" /><span>文档概览</span>
     </Link>
-    {documents.length > 0 && <Link href="/#recent-updates" scroll={false} onNavigate={() => onHome("recent")} className="sidebar-link">
+    {documents.length > 0 && <Link {...homeLinks.recent} className={`sidebar-link ${recent ? "active" : ""}`} aria-current={recent ? "page" : undefined}>
       <Clock3 size={17} weight="regular" /><span>最近更新</span>
     </Link>}
   </nav>;
 
   return <>
     <aside className="public-sidebar" id="public-directory" aria-label="文档导航" inert={sidebarHidden}>
-      <div ref={sidebarRef} className="directory-scroll">{directory}</div>
-      {shortcuts}
+      <div ref={sidebarRef} className="directory-scroll">{shortcuts}{directory}</div>
     </aside>
     <SurfaceDialog open={mobileOpen} onClose={onCloseMobile} label="浏览文档目录" className="mobile-nav-dialog">
       <div className="mobile-nav-heading">
-        <Brand onNavigate={() => onHome("overview")} />
+        <Brand {...homeLinks.overview} />
         <button className="icon-button" aria-label="关闭文档目录" onClick={onCloseMobile}><span className="menu-glyph is-open" aria-hidden="true"><i /><i /></span></button>
       </div>
       {searchButton}

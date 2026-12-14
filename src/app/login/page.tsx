@@ -10,5 +10,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const query = await searchParams;
   if (query.email !== undefined || query.password !== undefined) redirect("/login");
   if (await getSession()) redirect("/admin");
-  return <LoginForm initialError={query.error === "sign-in-failed" ? "登录未成功，请检查邮箱和密码；尝试过于频繁时请稍后再试。" : ""} />;
+  const origin = process.env.APP_URL ? new URL(process.env.APP_URL).origin : undefined;
+  return <LoginForm
+    origin={origin}
+    initialError={query.error === "sign-in-failed" ? "登录未成功，请检查邮箱和密码；尝试过于频繁时请稍后再试。" : ""}
+  />;
 }

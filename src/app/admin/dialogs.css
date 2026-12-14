@@ -5,7 +5,7 @@
   overflow: hidden;
 }
 
-.preview-dialog .dialog-core,
+.preview-dialog > .dialog-core,
 .admin-preview-modal {
   display: flex;
   min-height: 0;
@@ -62,7 +62,7 @@
 .site-settings-dialog { width: min(510px, calc(100vw - 24px)); overflow: visible; }
 .site-settings-dialog .dialog-core { padding: 19px 21px; overflow: visible; }
 .site-settings-form { display: grid; gap: 17px; }
-.site-settings-form label { display: grid; min-width: 0; gap: 6px; color: var(--body-text); font-size: 13px; }
+.site-settings-form label, .site-icon-field { display: grid; min-width: 0; gap: 6px; color: var(--body-text); font-size: 13px; }
 .site-settings-form :is(input, textarea),
 .transfer-section :is(select, input) {
   width: 100%;
@@ -76,7 +76,18 @@
 .site-settings-form textarea { min-height: 76px; max-height: 180px; resize: vertical; }
 .site-identity-fields { display: flex; align-items: end; gap: 10px; }
 .site-identity-fields label { flex: 1; }
-.site-identity-fields .ui-icon-picker-trigger { width: 38px; height: 38px; }
+.site-icon-field .ui-icon-picker-trigger { display: inline-flex; justify-content: space-evenly; width: 68px; height: 36px; }
+.favicon-field { display: grid; min-width: 0; gap: 6px; }
+.favicon-field button { color: var(--link); font-size: 12px; }
+.favicon-field button:hover { text-decoration: underline; }
+.favicon-hint { display: flex; gap: 8px; align-items: center; min-height: 22px; font-size: 12px; color: var(--muted); }
+.favicon-preview { width: 18px; height: 18px; flex: none; }
+.favicon-preview img { width: 100%; height: 100%; object-fit: contain; }
+.favicon-warning { color: var(--danger); }
+.favicon-warning + span { display: none; }
+@media (max-height: 620px) {
+  .site-settings-dialog { inset-block-start: 12px; max-height: calc(100dvh - 24px); overflow-y: auto; }
+}
 .ui-form-error { margin: 0; color: var(--danger); font-size: 13px; overflow-wrap: anywhere; }
 
 .surface-dialog.transfer-dialog { inset: 24px 0 auto; width: min(555px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); }

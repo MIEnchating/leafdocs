@@ -20,6 +20,7 @@ model SiteSettings {
   id          String @id @default("default")
   title       String @default("文档中心")
   icon        String @default("book")
+  faviconUrl  String @default("")
   description String @default("使用指南、操作说明与常见问题。")
   version     Int @default(1)
 }

@@ -9,7 +9,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   return route(async () => {
     await authorize(request);
-    const settings = await updateSiteSettings(await readJson(request, 4096));
+    const settings = await updateSiteSettings(await readJson(request, 12 * 1024));
     revalidatePath("/", "layout");
     return Response.json(settings);
   });
