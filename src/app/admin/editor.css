@@ -42,13 +42,15 @@
   border: 0;
   background: transparent;
   color: var(--foreground);
-  font: 700 32px/1.45 var(--font-print);
+  letter-spacing: -.025em;
+  font: 650 32px/1.45 var(--font-sans);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .editor-title::placeholder { color: var(--muted); }
 .editor-title:focus-visible { outline-offset: 2px; }
+.editor-title-row:focus-within .ui-icon-picker-trigger { background: var(--accent-light); }
 .editor-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .editor-document-meta time { display: inline-flex; align-items: center; gap: 6px; }
 .editor-document-meta {
@@ -104,9 +106,10 @@
   gap: 2px;
   overflow-x: auto;
   margin: 0 7px 21px var(--editor-gutter);
-  padding: 5px 0;
-  border-block: 1px solid var(--divider-strong);
-  background: var(--paper);
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-soft);
   color: var(--body-text);
 }
 .editor-tools button {
@@ -158,9 +161,9 @@
 .admin-workspace .bn-block-outer:not([data-prev-depth-changed]) { margin-top: 6px; }
 .admin-workspace .bn-block-content[data-content-type="heading"] {
   --level: var(--article-h2);
-  padding-top: 15px;
+  padding-top: 16px;
   color: var(--foreground);
-  font-family: var(--font-print);
+  font-family: var(--font-sans);
   font-weight: 700;
   line-height: 1.4;
 }
@@ -275,7 +278,7 @@
 }
 
 @container editing-area (max-width: 370px) {
-  .editor-tools button { min-width: 0; flex: 1; padding: 0; }
+  .editor-tools button { min-width: 34px; flex: 1; padding: 0; }
 }
 
 @media (max-width: 490px) {

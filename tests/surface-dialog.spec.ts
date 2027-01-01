@@ -113,7 +113,7 @@ test("theme dialog survives repeated open and close and honors reduced motion", 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "graphite");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "graphite");
-  await expect(page.locator(".library-header")).toBeVisible();
+  await expect(page.locator(".reader-header")).toBeVisible();
 });
 
 test("old site themes map to light or dark and code follows the page", async ({ page }) => {
@@ -134,18 +134,13 @@ test("old site themes map to light or dark and code follows the page", async ({ 
   }
 });
 
-test("landing content and guide links remain available without JavaScript", async ({ browser, baseURL }) => {
+test("article content and directory links remain available without JavaScript", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto(baseURL!);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const index = page.locator(".library-document");
-  const directory = page.locator(".public-sidebar .document-nav .sidebar-link");
-  await expect(index.first()).toBeVisible();
-  expect(await index.evaluateAll(links => links.map(link => link.getAttribute("href")))).toEqual(
-    await directory.evaluateAll(links => links.map(link => link.getAttribute("href"))),
-  );
-  await index.first().click();
-  await expect(page).toHaveURL(/\/docs\//);
+  await expect(page).toHaveURL(/\/docs\/getting-started$/);
+  await page.locator('.public-sidebar a[href="/docs/first-request"]').click();
+  await expect(page).toHaveURL(/\/docs\/first-request$/);
   await context.close();
 });

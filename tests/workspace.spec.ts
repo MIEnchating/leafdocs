@@ -107,8 +107,8 @@ test("site settings persist across public and admin pages, nested icon picker an
     expect((await iconResponse.body()).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     await anonymous.dispose();
     await page.goto("/");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-    await expect(page).toHaveTitle(title);
+    await expect(page.locator(".header-brand .brand-title")).toHaveText(title);
+    await expect(page).toHaveTitle(new RegExp(title + "$"));
     await expect(page.locator(".header-brand [data-icon=cloud]")).toHaveAttribute("data-color", "green");
     const favicon = page.locator('link[rel="icon"]');
     await expect(favicon).toHaveAttribute("href", "/site-icons/cloud.png");
@@ -465,7 +465,7 @@ test("icon colors persist and only published colors reach readers", async ({ pag
     await expect(page.locator(".article-icon svg")).toHaveAttribute("data-icon", "cloud");
     await expect(page.locator('.public-sidebar [aria-current="page"] .document-icon-glyph')).toHaveAttribute("data-color", "violet");
     await page.goto("/");
-    await expect(page.locator(`.library-document[href="/docs/${doc.slug}"] .library-document-symbol svg`)).toHaveAttribute("data-color", "violet");
+    await expect(page.locator(`.public-sidebar .sidebar-link[href="/docs/${doc.slug}"] .nav-doc-icon svg`)).toHaveAttribute("data-color", "violet");
   } finally {
     await context.request.delete(`/api/documents/${doc.id}`, { headers: headers() });
   }

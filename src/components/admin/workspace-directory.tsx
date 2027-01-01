@@ -127,7 +127,7 @@ export function WorkspaceDirectory({
         <button className="tree-document" aria-label={item.title || "未命名文档"} aria-busy={pending}
           title={`${item.title} · /docs/${item.slug}`} onMouseEnter={() => prefetch(path)} onFocus={() => prefetch(path)}
           onClick={() => navigate(path)} disabled={action || pending} aria-current={active ? "page" : undefined}>
-          {pending ? <LoaderCircle className="admin-spin" size={17} /> : <DocumentIcon icon={item.icon} />}
+          {pending ? <LoaderCircle className="admin-spin" size={16} /> : <DocumentIcon icon={item.icon} />}
           <span className="tree-label">{item.title || "未命名文档"}{filtered && <small>/docs/{item.slug}</small>}</span>
           {state !== "published" && <span className="tree-draft-dot" data-state={state} title={state === "draft" ? "草稿" : "待发布更新"} />}
         </button>
@@ -145,7 +145,7 @@ export function WorkspaceDirectory({
       </button>
       <Button variant="ghost" size="icon-sm" className="admin-create ml-auto" aria-label="新建文档" title="新建文档"
         disabled={action || loading} onClick={() => { reset(); void createDocument(); }}>
-        <Plus size={17} weight="bold" />
+        <Plus size={16} weight="bold" />
       </Button>
       <button className="admin-icon-button mobile-only" aria-label="收起导航" onClick={onClose}><PanelLeftClose size={19} /></button>
     </div>
@@ -192,9 +192,9 @@ export function WorkspaceDirectory({
       {!loading && !matches.length && <p className="tree-empty">{filtered ? "没有符合条件的文档" : "暂无文档"}</p>}
     </nav>
     <div className="admin-sidebar-bottom">
-      <button onClick={onTransfer} disabled={action || loading}><FileText size={17} /> 导入与导出</button>
-      <button onClick={onSettings} disabled={action}><Settings2 size={17} /> 站点设置</button>
-      <button onClick={() => navigate("/")} disabled={action}><ArrowUpRight size={17} /> 访问文档站</button>
+      <button onClick={onTransfer} disabled={action || loading}><FileText size={16} /> 导入与导出</button>
+      <button onClick={onSettings} disabled={action}><Settings2 size={16} /> 站点设置</button>
+      <button onClick={() => navigate("/")} disabled={action}><ArrowUpRight size={16} /> 访问文档站</button>
       <button onClick={onLogout} disabled={action}><LogOut size={16} /> 退出登录</button>
     </div>
   </>;

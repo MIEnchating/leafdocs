@@ -1,10 +1,10 @@
 "use client";
 
-import Link, { type LinkProps } from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { Button } from "./ui/button";
-import { ArrowUpRight, ChevronDown, PanelLeftClose, Search } from "@/components/icons";
+import { ArrowUpRight, PanelLeftClose, Search } from "@/components/icons";
 import { Brand } from "./brand";
 import { AppearancePicker } from "./appearance-picker";
 import { ReaderLoading } from "./reader-loading";
@@ -12,13 +12,8 @@ import { PublicDirectory, type NavigationDocument } from "./public-directory";
 import { PublicSearchDialog } from "./public-search-dialog";
 import { MotionRegion } from "./ui/motion-region";
 
-const recentHref = "/?sort=recent#recent-updates";
-
 export function PublicShell({ documents, children }: { documents: NavigationDocument[]; children: React.ReactNode }) {
   const pathname = usePathname();
-  const home = pathname === "/";
-  const params = useSearchParams();
-  const recent = home && params.get("sort") === "recent";
   const activeDocument = documents.find(document => pathname === `/docs/${document.slug}`);
   const parent = activeDocument?.parentId ? documents.find(document => document.id === activeDocument.parentId) : undefined;
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -46,18 +41,12 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     let target: HTMLElement | null = null;
     try { target = hash ? document.getElementById(decodeURIComponent(hash)) : null; } catch { /* Ignore malformed fragment identifiers. */ }
     if (target && main.contains(target)) target.scrollIntoView({ behavior: "instant", block: "start" });
-    else if (changed || home) main.scrollTo({ top: 0, behavior: "instant" });
+    else if (changed) main.scrollTo({ top: 0, behavior: "instant" });
     if (searchDestination.current === pathname) {
       searchDestination.current = null;
       main.focus({ preventScroll: true });
     }
-  }, [pathname, home, recent]);
-
-  useEffect(() => {
-    if (!home || location.hash !== "#recent-updates" || location.search) return;
-    // Upgrade legacy bookmarks after the router installs its history listeners.
-    queueMicrotask(() => window.history.replaceState(null, "", recentHref));
-  }, [home]);
+  }, [pathname]);
 
   useEffect(() => {
     if (!pendingPath) return;
@@ -92,25 +81,6 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
     setMobileOpen(false);
     setSearchOpen(true);
   }
-  function homeLink(href: string): LinkProps {
-    return {
-      href, scroll: false, prefetch: home ? false : null,
-      onNavigate(event) {
-        setMobileOpen(false);
-        if (!home) return;
-        // Both views use the same loaded entries. Only cross-page links need the router.
-        event.preventDefault();
-        if (location.pathname + location.search + location.hash !== href) {
-          window.history.pushState(null, "", href);
-        }
-        // A repeated selection won't trigger the layout effect.
-        if (recent !== (href === recentHref)) return;
-        if (recent) document.getElementById("recent-updates")?.scrollIntoView({ behavior: "instant" });
-        else mainRef.current?.scrollTo({ top: 0, behavior: "instant" });
-      },
-    };
-  }
-  const homeLinks = { overview: homeLink("/"), recent: homeLink(recentHref) };
   function prepareDocumentNavigation(slug: string) {
     const target = `/docs/${slug}`;
     if (pathname !== target) setPendingPath(target);
@@ -125,25 +95,19 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
       type="button" className="search-trigger" title={`搜索文档 (${searchShortcut})`}
       aria-label="搜索文档…" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" onClick={openSearch}
     >
-      <Search size={17} weight="regular" /><span>搜索文档…</span><kbd>{searchShortcut}</kbd>
+      <Search size={16} weight="regular" /><span>搜索文档…</span><kbd>{searchShortcut}</kbd>
     </button>
   );
   const busy = pendingPath !== null && pendingPath !== pathname;
 
   return (
-    <div className="public-app" data-home={home} data-sidebar-hidden={sidebarHidden}>
+    <div className="public-app" data-sidebar-hidden={sidebarHidden}>
       <a className="skip-link" href="#main-content">跳转到正文</a>
       <header className="site-header">
         <div className="header-brand">
-          <Brand {...homeLinks.overview} />
+          <Brand />
         </div>
-        {home ? <nav className="home-navigation" aria-label="快捷导航">
-          <Link {...homeLinks.overview} aria-current={!recent ? "page" : undefined}>文档概览</Link>
-          <Link {...homeLinks.recent} aria-current={recent ? "page" : undefined}>最近更新</Link>
-          <button type="button" aria-label="打开文档目录" aria-expanded={mobileOpen} aria-haspopup="dialog" onClick={() => setMobileOpen(true)}>
-            目录 <ChevronDown weight="regular" size={13} />
-          </button>
-        </nav> : <div className="header-document">
+        <div className="header-document">
           <button
             type="button" className="icon-button desktop-directory-toggle"
             aria-label={sidebarHidden ? "展开文档目录" : "收起文档目录"}
@@ -151,16 +115,15 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
             aria-expanded={!sidebarHidden} aria-controls="public-directory"
             onClick={() => setSidebarHidden(value => !value)}
           >
-            <PanelLeftClose size={18} weight="regular" />
+            <PanelLeftClose size={16} weight="regular" />
           </button>
           <nav aria-label="面包屑">
             {activeDocument ? <>
-              {parent ? <Link href={`/docs/${parent.slug}`}>{parent.title}</Link> : <Link href="/">首页</Link>}
-              <span aria-hidden="true">/</span>
+              {parent && <><Link href={`/docs/${parent.slug}`}>{parent.title}</Link><span aria-hidden="true">/</span></>}
               <span aria-current="page" title={activeDocument.title}>{activeDocument.title}</span>
             </> : <Link href="/">首页</Link>}
           </nav>
-        </div>}
+        </div>
         <div className="header-actions">
           {searchButton}
           <AppearancePicker />
@@ -177,8 +140,8 @@ export function PublicShell({ documents, children }: { documents: NavigationDocu
       </header>
       <PublicDirectory
         documents={documents} pathname={pathname} activeDocument={activeDocument}
-        sidebarHidden={home || sidebarHidden} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)}
-        onNavigate={prepareDocumentNavigation} homeLinks={homeLinks} searchButton={searchButton}
+        sidebarHidden={sidebarHidden} mobileOpen={mobileOpen} onCloseMobile={() => setMobileOpen(false)}
+        onNavigate={prepareDocumentNavigation} searchButton={searchButton}
       />
       <main ref={mainRef} className="public-main" id="main-content" tabIndex={-1} aria-busy={busy}>
         <MotionRegion motionKey={pathname}>{busy ? <ReaderLoading /> : children}</MotionRegion>

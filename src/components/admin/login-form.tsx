@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, CircleAlert, Eye, LoaderCircle } from "@/components/icons";
 import { EyeSlash } from "@phosphor-icons/react/dist/ssr";
+import { DocumentStack } from "../document-stack";
 import { Brand } from "../brand";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -60,9 +61,9 @@ export default function LoginForm({ initialError = "", origin }: { initialError?
         <Brand />
         <AppearancePicker />
       </nav>
-      <div className="ink-landscape" aria-hidden="true" />
       <section className="login-panel" aria-labelledby="login-title">
         <div className="login-card">
+          <DocumentStack />
           <h1 id="login-title">登录工作台</h1>
           {wrongAddress ? <div className="login-address" role="alert">
             <p>当前网址与工作台配置不一致，请从以下地址登录。</p>

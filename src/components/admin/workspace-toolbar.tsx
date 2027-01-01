@@ -53,23 +53,25 @@ export function WorkspaceToolbar({
       <div className="admin-breadcrumb">
         <button className="admin-icon-button focus-mode" onClick={onToggleFocus} aria-pressed={focusMode}
           title={focusMode ? "退出专注写作 (Esc)" : "专注写作"} aria-label={focusMode ? "退出专注写作" : "专注写作"}>
-          {focusMode ? <CornersIn size={18} /> : <CornersOut size={18} />}
+          {focusMode ? <CornersIn size={16} /> : <CornersOut size={16} />}
         </button>
         {focusMode ? <span>专注写作</span> : <>
-        <button className="admin-icon-button desktop-toggle" aria-expanded={!sidebarHidden} aria-label={sidebarLabel} title={sidebarLabel} onClick={onToggleSidebar}><PanelLeftClose size={19} /></button>
-        <button className="admin-icon-button mobile-only" aria-label="打开文档导航" onClick={onOpenNavigation}><Menu size={20} /></button>
+        <button className="admin-icon-button desktop-toggle" aria-expanded={!sidebarHidden} aria-label={sidebarLabel} title={sidebarLabel} onClick={onToggleSidebar}><PanelLeftClose size={16} /></button>
+        <button className="admin-icon-button mobile-only" aria-label="打开文档导航" onClick={onOpenNavigation}><Menu size={16} /></button>
         <span className="breadcrumb-workspace">工作台</span><ChevronRight className="breadcrumb-workspace" size={13} />
-        {parent ? <button className="breadcrumb-parent" title={`返回上级文档 · ${parent.title}`} disabled={action} onClick={() => navigate(`/admin/${parent.id}`)}>{parent.title}</button>
-          : <span>文档目录</span>}
+        {parent && <><button className="breadcrumb-parent" title={`返回上级文档 · ${parent.title}`} disabled={action} onClick={() => navigate(`/admin/${parent.id}`)}>{parent.title}</button><ChevronRight className="breadcrumb-parent-divider" size={13} /></>}
+        <span className="breadcrumb-current" aria-current="page" title={document?.title}>
+          {document ? document.title || "无标题文档" : "文档目录"}
+        </span>
         </>}
       </div>
       <div className="admin-toolbar-actions">
-        <span className={`admin-save-state is-${loadFailed ? "error" : status}`} role="status" aria-label={saveLabel} title={saveLabel}>{loading || navigating || uploading || status === "saving" ? <LoaderCircle size={14} className="admin-spin" /> : loadFailed || status === "error" || status === "conflict" ? <CircleAlert size={14} /> : status === "dirty" ? <Clock3 size={14} /> : <CheckCheck size={15} />}<span>{saveLabel}</span></span>
-        <Button variant="ghost" size="sm" className="admin-preview-button" aria-label="预览" disabled={disabled || uploading} onClick={() => void openPreview()}><Eye size={15} /><span>预览</span></Button>
-        <Button size="sm" className="admin-publish-button shadow-xs" data-published={publishedClean || undefined} aria-label={publishLabel} disabled={disabled || uploading || publishedClean} onClick={() => void publish()}>{action ? <LoaderCircle className="admin-spin" size={14} /> : publishedClean ? <Check size={14} /> : <Send size={14} />}<span>{publishLabel}</span></Button>
+        <span className={`admin-save-state is-${loadFailed ? "error" : status}`} role="status" aria-label={saveLabel} title={saveLabel}>{loading || navigating || uploading || status === "saving" ? <LoaderCircle size={16} className="admin-spin" /> : loadFailed || status === "error" || status === "conflict" ? <CircleAlert size={16} /> : status === "dirty" ? <Clock3 size={16} /> : <CheckCheck size={16} />}<span>{saveLabel}</span></span>
+        <Button variant="ghost" size="sm" className="admin-preview-button" aria-label="预览" disabled={disabled || navigating || uploading} onClick={() => void openPreview()}><Eye size={16} /><span>预览</span></Button>
+        <Button size="sm" className="admin-publish-button shadow-xs" data-published={publishedClean || undefined} aria-label={publishLabel} disabled={disabled || navigating || uploading || publishedClean} onClick={() => void publish()}>{action ? <LoaderCircle className="admin-spin" size={16} /> : publishedClean ? <Check size={16} /> : <Send size={16} />}<span>{publishLabel}</span></Button>
         <AppearancePicker />
         <DropdownMenu label="文档操作" open={moreOpen} onOpenChange={setMoreOpen}
-          trigger={<button className="admin-icon-button" aria-label="更多文档操作" title="更多文档操作" disabled={disabled}><Ellipsis size={20} /></button>}
+          trigger={<button className="admin-icon-button" aria-label="更多文档操作" title="更多文档操作" disabled={disabled}><Ellipsis size={16} /></button>}
           items={[
             { id: "create", label: "新建子文档", icon: <Plus size={16} />, onSelect: onCreateChild },
             ...(document?.publishedAt ? [{ id: "unpublish", label: "撤下发布", icon: <Undo2 size={16} />, onSelect: () => void unpublish() }] : []),

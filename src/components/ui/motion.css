@@ -3,7 +3,7 @@
 .sidebar-link:has([data-navigation-pending="true"]) { background:var(--paper); color:var(--foreground); }
 .navigation-spinner { animation:navigation-spin .8s linear infinite; }
 @keyframes navigation-spin { to { transform:rotate(360deg); } }
-:is(.sidebar-link,.header-nav a,.search-trigger,.theme-trigger,.theme-option,.icon-button,.header-manage,.button,.article-pagination > a,.library-document,.directory-toggle,.ui-menu-item,.ui-button,.ui-select-trigger,.ui-icon-picker-trigger,.ui-icon-choice),
+:is(.sidebar-link,.search-trigger,.theme-trigger,.theme-option,.icon-button,.header-manage,.button,.article-pagination > a,.directory-toggle,.ui-menu-item,.ui-button,.ui-select-trigger,.ui-icon-picker-trigger,.ui-icon-choice),
 .admin-workspace :is(.admin-button,.admin-icon-button,.admin-tree-row,.tree-document,.tree-toggle,.tree-add,.editor-submeta button,.admin-sidebar-bottom button),
 .admin-login button {
   transition: var(--motion-colors), opacity var(--duration-ui) var(--ease-ui), transform var(--duration-ui) var(--ease-ui), box-shadow var(--duration-ui) var(--ease-ui);

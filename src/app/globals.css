@@ -24,7 +24,6 @@
 
 :root {
   --font-sans: "Geist Sans", "Noto Sans SC Variable", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-print: "Noto Serif SC Variable", "Songti SC", SimSun, serif;
   --font-mono: "Geist Mono", "SF Mono", Consolas, monospace;
   --ease-ui: cubic-bezier(.2,.8,.2,1);
   --ease-spatial: cubic-bezier(.32,.72,0,1);
@@ -41,7 +40,7 @@
   --layer-notice: 60;
   --layer-accessibility: 70;
   --article-size: 16px;
-  --article-leading: 1.85;
+  --article-leading: 1.7;
   --article-title-size: 34px;
   --article-h2: 25px;
   --article-h3: 21px;
@@ -55,6 +54,7 @@ body {
   background: var(--paper);
   color: var(--foreground);
   font: 14px/1.65 var(--font-sans);
+  line-break: strict;
   -webkit-font-smoothing: antialiased;
 }
 @layer base {
@@ -97,15 +97,11 @@ kbd {
 .text-link { color: var(--link); }
 .text-link:hover { text-decoration: underline; }
 
-.brand { display: inline-flex; min-width: 0; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; }
+.brand { display: inline-flex; min-width: 0; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
 .brand-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-mark { display: inline-grid; flex: none; place-items: center; color: var(--link); }
-.brand-title, .admin-brand strong { font-family: var(--font-print); letter-spacing: .025em; }
-.ink-landscape {
-  pointer-events: none;
-  background: url("/ink-lake.webp") right bottom / contain no-repeat;
-}
-html[data-theme="graphite"] .ink-landscape { filter: invert(1) hue-rotate(180deg); opacity: .78; }
+.brand-title, .admin-brand strong { letter-spacing: -.02em; }
+.document-stack { color: var(--accent); pointer-events: none; }
 
 .surface-dialog {
   --surface-from: translateY(12px) scale(.975);

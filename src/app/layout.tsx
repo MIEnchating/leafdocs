@@ -4,7 +4,6 @@ import "@fontsource/geist-sans/500.css";
 import "@fontsource/geist-sans/600.css";
 import "@fontsource/geist-sans/700.css";
 import "@fontsource-variable/noto-sans-sc";
-import "@fontsource-variable/noto-serif-sc";
 import "@fontsource/geist-mono/400.css";
 import "./globals.css";
 import "./themes.css";

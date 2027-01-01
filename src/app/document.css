@@ -145,7 +145,7 @@
 .document-file small { margin: 0 11px 8px 39px; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 560px) {
-  :root { --article-title-size: 27px; --article-leading: 1.82; --article-h2: 22px; --article-h3: 19px; }
+  :root { --article-title-size: 27px; --article-h2: 22px; --article-h3: 19px; }
   .article-header { margin-bottom: 23px; }
   .article-title { gap: 9px; }
   .article-icon { width: 37px; height: 37px; border-radius: 8px; }

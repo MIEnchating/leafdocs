@@ -3,13 +3,13 @@
   --code-background: #fff;
   --code-toolbar: var(--sidebar);
   --code-toolbar-border: var(--border);
-  --code-label: #787774;
+  --code-label: #62615e;
   --code-copy-border: transparent;
   --code-copy-color: #555;
   --code-hover: #f7f6f3;
   --code-hover-text: #111;
   --code-selection: #e1f3fe;
-  --code-gutter: #787774;
+  --code-gutter: #62615e;
   --scroll-thumb: #c4c4c1;
   --scroll-thumb-hover: #91918e;
 }

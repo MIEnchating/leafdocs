@@ -1,7 +1,6 @@
 import { PublicShell } from "@/components/public-shell";
 import { getPublishedDocuments } from "@/lib/server/published-documents";
 import "./public.css";
-import "./library.css";
 import "./reader.css";
 
 export const dynamic = "force-dynamic";
